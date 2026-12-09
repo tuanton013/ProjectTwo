@@ -17,4 +17,14 @@ public with sharing class ProductController {
             throw new AuraHandledException(e.getMessage());
         }
     }
+
+    @AuraEnabled
+    public static int getPrice(Id productId){
+        try {
+            PriceBookEntry pbe = [SELECT UnitPrice FROM PriceBookEntry WHERE Product2Id = :productId LIMIT 1];
+            return pbe.UnitPrice != null ? (Integer)pbe.UnitPrice : 0;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
 }

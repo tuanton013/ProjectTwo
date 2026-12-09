@@ -38,11 +38,13 @@ export default class ProductLWC extends LightningElement {
         const { productId, name, quantity } = event.detail;
         const existingItem = this.cartItems.find(item => item.productId === productId);
 
+        // If the item already exists in the cart, update its quantity; otherwise, add it as a new item
         if (existingItem) {
             this.cartItems = this.cartItems.map(item =>
+                // checking the matching id and updating the quantity, keeping other items unchanged (item)
                 item.productId === productId
                     ? { ...item, quantity: item.quantity + quantity }
-                    : item
+                    : item 
             );
         } else {
             this.cartItems = [...this.cartItems, { productId, name, quantity }];
