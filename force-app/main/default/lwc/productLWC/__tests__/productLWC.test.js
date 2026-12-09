@@ -63,4 +63,28 @@ describe('c-product-lwc', () => {
         expect(cards).toHaveLength(1);
         expect(cards[0].product.Name).toBe('Monitor');
     });
+
+    it('collects products and combines quantities when the same product is added again', async () => {
+        const element = createElement('c-product-lwc', { is: ProductLWC });
+        document.body.appendChild(element);
+        getProducts.emit(products);
+        await Promise.resolve();
+
+        const cards = element.shadowRoot.querySelectorAll('c-product-card');
+        cards[0].dispatchEvent(new CustomEvent('addtocart', {
+            detail: { productId: '1', name: 'Keyboard', quantity: 2 }
+        }));
+        cards[1].dispatchEvent(new CustomEvent('addtocart', {
+            detail: { productId: '2', name: 'Monitor', quantity: 1 }
+        }));
+        cards[0].dispatchEvent(new CustomEvent('addtocart', {
+            detail: { productId: '1', name: 'Keyboard', quantity: 3 }
+        }));
+        await Promise.resolve();
+
+        const items = element.shadowRoot.querySelectorAll('section li');
+        expect(items).toHaveLength(2);
+        expect(items[0].textContent).toContain('Keyboard: 5');
+        expect(items[1].textContent).toContain('Monitor: 1');
+    });
 });

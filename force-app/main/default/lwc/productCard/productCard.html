@@ -35,5 +35,29 @@
                 <p>{description}</p>
             </div>
         </template>
+        <div class="cart-actions">
+            <div class="quantity-controls" role="group" aria-label="Quantity">
+                <lightning-button-icon
+                    icon-name="utility:dash"
+                    alternative-text="Decrease quantity"
+                    title="Decrease quantity"
+                    disabled={isMinimumQuantity}
+                    onclick={handleDecrease}>
+                </lightning-button-icon>
+                <span class="quantity" aria-live="polite">{quantity}</span>
+                <lightning-button-icon
+                    icon-name="utility:add"
+                    alternative-text="Increase quantity"
+                    title="Increase quantity"
+                    onclick={handleIncrease}>
+                </lightning-button-icon>
+            </div>
+            <lightning-button
+                label="Add to cart"
+                variant="brand"
+                disabled={isAddDisabled}
+                onclick={handleAddToCart}>
+            </lightning-button>
+        </div>
     </article>
 </template>

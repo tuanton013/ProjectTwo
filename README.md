@@ -27,10 +27,12 @@ See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/
 ## Product card
 
 `productLWC` displays a card for each product returned by `ProductController`.
-The card accepts a Product2 record through `product` and optionally accepts
-`name` and `product-stock` overrides. It displays the product code, family,
-description, and stock quantity when available; pricing is not included.
+The card accepts a Product2 record through `product`. It displays the product
+code, family, description, and stock quantity when available.
 The product list can be filtered by name, stock, and product family (category).
+Cards let users select a positive quantity and add products to an in-memory
+cart in the product list. Adding the same product again increases its quantity.
+The cart is cleared on refresh; it does not fetch prices or enforce stock limits.
 
 ## Get Started
 

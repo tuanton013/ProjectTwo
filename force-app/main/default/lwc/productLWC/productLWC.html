@@ -14,11 +14,23 @@
         options={categoryOptions}>
     </lightning-combobox>
 
+    <template if:true={cartItems.length}>
+        <section class="slds-m-vertical_medium" aria-label="Cart">
+            <h2 class="slds-text-heading_small">Cart</h2>
+            <ul>
+                <template for:each={cartItems} for:item="item">
+                    <li key={item.productId}>{item.name}: {item.quantity}</li>
+                </template>
+            </ul>
+        </section>
+    </template>
+
     <template if:true={filteredProducts.length}>
         <div class="product-grid">
             <template for:each={filteredProducts} for:item="product">
                 <c-product-card key={product.Id} 
-                                product={product}>
+                                product={product}
+                                onaddtocart={handleAddToCart}>
                 </c-product-card>
             </template>
         </div>

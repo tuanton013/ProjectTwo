@@ -7,6 +7,7 @@ export default class ProductLWC extends LightningElement {
     searchTerm = '';
     stockFilter = 'all';
     categoryFilter = 'all';
+    cartItems = [];
     categoryOptions = [
         { label: 'All', value: 'all' },
         { label: 'Electronics', value: 'electronics' },
@@ -31,6 +32,21 @@ export default class ProductLWC extends LightningElement {
     }
     handleCategoryFilterChange(event) {
         this.categoryFilter = event.target.value;
+    }
+
+    handleAddToCart(event) {
+        const { productId, name, quantity } = event.detail;
+        const existingItem = this.cartItems.find(item => item.productId === productId);
+
+        if (existingItem) {
+            this.cartItems = this.cartItems.map(item =>
+                item.productId === productId
+                    ? { ...item, quantity: item.quantity + quantity }
+                    : item
+            );
+        } else {
+            this.cartItems = [...this.cartItems, { productId, name, quantity }];
+        }
     }
 
     get filteredProducts(){
