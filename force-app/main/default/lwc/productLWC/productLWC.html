@@ -1,0 +1,26 @@
+<template>
+    <lightning-input type="search" label="Search Products" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+    <lightning-combobox
+        label="Stock"
+        value={stockFilter}
+        onchange={handleStockFilterChange}
+        options={stockOptions}>
+    </lightning-combobox>
+
+    <lightning-combobox
+        label="Category"
+        value={categoryFilter}
+        onchange={handleCategoryFilterChange}
+        options={categoryOptions}>
+    </lightning-combobox>
+
+    <template if:true={filteredProducts.length}>
+        <div class="product-grid">
+            <template for:each={filteredProducts} for:item="product">
+                <c-product-card key={product.Id} 
+                                product={product}>
+                </c-product-card>
+            </template>
+        </div>
+    </template>
+</template>

@@ -1,0 +1,39 @@
+<template>
+    <article class="product-card">
+        <div class="card-header">
+            <span class="product-icon">
+                <lightning-icon icon-name="standard:product" size="small" alternative-text="Product"></lightning-icon>
+            </span>
+            <div class="heading">
+                <p class="eyebrow">Product</p>
+                <h2 class="product-name">{productName}</h2>
+            </div>
+        </div>
+
+        <div class="details">
+            <template if:true={productCode}>
+                <div class="detail">
+                    <span class="label">Product code</span>
+                    <span>{productCode}</span>
+                </div>
+            </template>
+            <template if:true={family}>
+                <div class="detail">
+                    <span class="label">Family</span>
+                    <span>{family}</span>
+                </div>
+            </template>
+            <div class="detail">
+                <span class="label">Stock quantity</span>
+                <span>{stock}</span>
+            </div>
+        </div>
+
+        <template if:true={description}>
+            <div class="description">
+                <p class="label">Description</p>
+                <p>{description}</p>
+            </div>
+        </template>
+    </article>
+</template>

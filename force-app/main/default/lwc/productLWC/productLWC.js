@@ -1,0 +1,45 @@
+import { LightningElement, wire } from 'lwc';
+import getProducts from '@salesforce/apex/ProductController.getProducts';
+
+export default class ProductLWC extends LightningElement {
+    @wire(getProducts) products;
+
+    searchTerm = '';
+    stockFilter = 'all';
+    categoryFilter = 'all';
+    categoryOptions = [
+        { label: 'All', value: 'all' },
+        { label: 'Electronics', value: 'electronics' },
+        { label: 'Accessories', value: 'accessories' },
+        { label: 'Office', value: 'office' },
+        { label: 'Audio', value: 'audio'},
+        { label: 'Displays', value: 'displays' },
+        { label: 'Storage', value: 'storage' }
+    ];
+    stockOptions = [
+        { label: 'All', value: 'all' },
+        { label: 'In Stock', value: 'inStock' },
+        { label: 'Out of Stock', value: 'outOfStock' }
+    ];
+
+    handleSearchTermChange(event) {
+        this.searchTerm = event.target.value;
+    }
+    
+    handleStockFilterChange(event) {
+        this.stockFilter = event.target.value;
+    }
+    handleCategoryFilterChange(event) {
+        this.categoryFilter = event.target.value;
+    }
+
+    get filteredProducts(){
+        const search = this.searchTerm.toLowerCase();
+        return (this.products.data || []).filter(product => 
+            product.Name.toLowerCase().includes(search) &&
+            (this.stockFilter === 'all' || (this.stockFilter === 'inStock' && product.Stock_Quantity__c > 0) || (this.stockFilter === 'outOfStock' && product.Stock_Quantity__c === 0)) &&
+            (this.categoryFilter === 'all' || product.Family?.toLowerCase() === this.categoryFilter)
+        );
+    }
+
+}   
