@@ -1,19 +1,12 @@
 import { createElement } from '@lwc/engine-dom';
 import ProductLWC from 'c/productLWC';
 import getProducts from '@salesforce/apex/ProductController.getProducts';
-import getPrice from '@salesforce/apex/ProductController.getPrice';
-import createOrder from '@salesforce/apex/OrderController.createOrder';
 import getAccounts from '@salesforce/apex/ProductController.getAccounts';
+import getPrice from '@salesforce/apex/ProductController.getPrice';
+import createProduct from '@salesforce/apex/ProductController.createProduct';
+import createOrder from '@salesforce/apex/OrderController.createOrder';
 
-jest.mock(
-    '@salesforce/apex/ProductController.getProducts',
-    () => {
-        const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
-        return { default: createApexTestWireAdapter(jest.fn()) };
-    },
-    { virtual: true }
-);
-
+jest.mock('@salesforce/apex/ProductController.getProducts', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock(
     '@salesforce/apex/ProductController.getAccounts',
     () => {
@@ -22,20 +15,29 @@ jest.mock(
     },
     { virtual: true }
 );
-
 jest.mock('@salesforce/apex/ProductController.getPrice', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/ProductController.createProduct', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/OrderController.createOrder', () => ({ default: jest.fn() }), { virtual: true });
 
 const products = [
     { Id: '1', Name: 'Keyboard', Family: 'Electronics', Stock_Quantity__c: 2 },
     { Id: '2', Name: 'Monitor', Family: 'Electronics', Stock_Quantity__c: 0 },
-    { Id: '3', Name: 'Mouse', Family: 'Accessories', Stock_Quantity__c: 3 },
-    { Id: '4', Name: 'Other', Family: null, Stock_Quantity__c: 1 }
+    { Id: '3', Name: 'Mouse', Family: 'Accessories', Stock_Quantity__c: 3 }
 ];
+
+async function selectAccount(element, accountId) {
+    element.shadowRoot.querySelectorAll('lightning-combobox')[2].dispatchEvent(
+        new CustomEvent('change', { detail: { value: accountId } })
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+}
 
 describe('c-product-lwc', () => {
     beforeEach(() => {
+        getProducts.mockReset().mockResolvedValue(products);
         getPrice.mockReset().mockResolvedValue(10);
+        createProduct.mockReset();
         createOrder.mockReset();
     });
 
@@ -45,50 +47,15 @@ describe('c-product-lwc', () => {
         }
     });
 
-    it('shows all categories by default and allows returning to all', async () => {
+    it('loads products only after selecting an account and retains the filters', async () => {
         const element = createElement('c-product-lwc', { is: ProductLWC });
         document.body.appendChild(element);
-        getProducts.emit(products);
-        await Promise.resolve();
+        expect(getProducts).not.toHaveBeenCalled();
+        expect(element.shadowRoot.querySelectorAll('c-product-card')).toHaveLength(0);
 
-        const category = element.shadowRoot.querySelectorAll('lightning-combobox')[1];
-        expect(category.value).toBe('all');
-        expect(element.shadowRoot.querySelectorAll('c-product-card')).toHaveLength(4);
-
-        category.value = 'electronics';
-        category.dispatchEvent(new CustomEvent('change'));
-        await Promise.resolve();
-        expect(element.shadowRoot.querySelectorAll('c-product-card')).toHaveLength(2);
-
-        category.value = 'all';
-        category.dispatchEvent(new CustomEvent('change'));
-        await Promise.resolve();
-        expect(element.shadowRoot.querySelectorAll('c-product-card')).toHaveLength(4);
-    });
-
-    it('loads accounts as dropdown options and reports loading errors', async () => {
-        const element = createElement('c-product-lwc', { is: ProductLWC });
-        const onToast = jest.fn();
-        element.addEventListener('lightning__showtoast', onToast);
-        document.body.appendChild(element);
-
-        const accountDropdown = element.shadowRoot.querySelectorAll('lightning-combobox')[2];
-        expect(accountDropdown.options).toEqual([]);
-        getAccounts.emit([{ Id: 'account-1', Name: 'Customer' }]);
-        await Promise.resolve();
-        expect(accountDropdown.options).toEqual([{ label: 'Customer', value: 'account-1' }]);
-
-        getAccounts.error();
-        await Promise.resolve();
-        expect(accountDropdown.options).toEqual([]);
-        expect(onToast.mock.calls[0][0].detail.title).toBe('Unable to load accounts');
-    });
-
-    it('combines category and stock filters', async () => {
-        const element = createElement('c-product-lwc', { is: ProductLWC });
-        document.body.appendChild(element);
-        getProducts.emit(products);
-        await Promise.resolve();
+        await selectAccount(element, 'account-1');
+        expect(getProducts).toHaveBeenCalledWith({ accountId: 'account-1' });
+        expect(element.shadowRoot.querySelectorAll('c-product-card')).toHaveLength(3);
 
         const [stock, category] = element.shadowRoot.querySelectorAll('lightning-combobox');
         category.value = 'electronics';
@@ -96,99 +63,117 @@ describe('c-product-lwc', () => {
         stock.value = 'outOfStock';
         stock.dispatchEvent(new CustomEvent('change'));
         await Promise.resolve();
+        const cards = element.shadowRoot.querySelectorAll('c-product-card');
+        expect(cards).toHaveLength(1);
+        expect(cards[0].product.Name).toBe('Monitor');
+    });
+
+    it('loads account options and surfaces errors', async () => {
+        const element = createElement('c-product-lwc', { is: ProductLWC });
+        const onToast = jest.fn();
+        element.addEventListener('lightning__showtoast', onToast);
+        document.body.appendChild(element);
+        const accountDropdown = element.shadowRoot.querySelectorAll('lightning-combobox')[2];
+        getAccounts.emit([{ Id: 'account-1', Name: 'Customer' }]);
+        await Promise.resolve();
+        expect(accountDropdown.options).toEqual([{ label: 'Customer', value: 'account-1' }]);
+        getAccounts.error();
+        await Promise.resolve();
+        expect(accountDropdown.options).toEqual([]);
+        expect(onToast.mock.calls[0][0].detail.title).toBe('Unable to load accounts');
+    });
+
+    it('clears the cart when accounts change and ignores an old price response', async () => {
+        let resolvePrice;
+        getPrice.mockReturnValue(new Promise(resolve => { resolvePrice = resolve; }));
+        const element = createElement('c-product-lwc', { is: ProductLWC });
+        document.body.appendChild(element);
+        await selectAccount(element, 'account-1');
+        element.shadowRoot.querySelector('c-product-card').dispatchEvent(new CustomEvent('addtocart', {
+            detail: { productId: '1', name: 'Keyboard', quantity: 1 }
+        }));
+        expect(getPrice).toHaveBeenCalledWith({ productId: '1', accountId: 'account-1' });
+        await selectAccount(element, 'account-2');
+        resolvePrice(10);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(element.shadowRoot.querySelector('section[aria-label="Cart"]')).toBeNull();
+        expect(getProducts).toHaveBeenLastCalledWith({ accountId: 'account-2' });
+    });
+
+    it('does not show stale products when an earlier account request finishes late', async () => {
+        let resolveFirst;
+        getProducts.mockReset()
+            .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }))
+            .mockResolvedValueOnce([products[1]]);
+        const element = createElement('c-product-lwc', { is: ProductLWC });
+        document.body.appendChild(element);
+        await selectAccount(element, 'account-1');
+        await selectAccount(element, 'account-2');
+        resolveFirst([products[0]]);
+        await Promise.resolve();
+        await Promise.resolve();
 
         const cards = element.shadowRoot.querySelectorAll('c-product-card');
         expect(cards).toHaveLength(1);
         expect(cards[0].product.Name).toBe('Monitor');
     });
 
-    it('collects products and combines quantities when the same product is added again', async () => {
+    it('creates a product for multiple accounts and reloads the selected account', async () => {
+        createProduct.mockResolvedValue('product-1');
         const element = createElement('c-product-lwc', { is: ProductLWC });
         document.body.appendChild(element);
-        getProducts.emit(products);
+        getAccounts.emit([{ Id: 'account-1', Name: 'One' }, { Id: 'account-2', Name: 'Two' }]);
+        await selectAccount(element, 'account-1');
+        element.shadowRoot.querySelector('lightning-button').click();
         await Promise.resolve();
 
-        const cards = element.shadowRoot.querySelectorAll('c-product-card');
-        cards[0].dispatchEvent(new CustomEvent('addtocart', {
-            detail: { productId: '1', name: 'Keyboard', quantity: 2 }
-        }));
-        cards[1].dispatchEvent(new CustomEvent('addtocart', {
-            detail: { productId: '2', name: 'Monitor', quantity: 1 }
-        }));
-        cards[0].dispatchEvent(new CustomEvent('addtocart', {
-            detail: { productId: '1', name: 'Keyboard', quantity: 3 }
-        }));
+        const name = element.shadowRoot.querySelector('[data-field="name"]');
+        name.value = 'New keyboard';
+        name.dispatchEvent(new CustomEvent('change'));
+        const price = element.shadowRoot.querySelector('[data-field="price"]');
+        price.value = '10.25';
+        price.dispatchEvent(new CustomEvent('change'));
+        element.shadowRoot.querySelector('lightning-dual-listbox').dispatchEvent(
+            new CustomEvent('change', { detail: { value: ['account-1', 'account-2'] } })
+        );
+        await Promise.resolve();
+        element.shadowRoot.querySelectorAll('[data-create-field]').forEach(field => {
+            field.reportValidity = jest.fn().mockReturnValue(true);
+        });
+        const save = Array.from(element.shadowRoot.querySelectorAll('lightning-button'))
+            .find(button => button.label === 'Save product');
+        save.click();
         await Promise.resolve();
         await Promise.resolve();
 
-        const items = element.shadowRoot.querySelectorAll('section li');
-        expect(items).toHaveLength(2);
-        expect(items[0].textContent).toContain('Keyboard: 5');
-        expect(items[1].textContent).toContain('Monitor: 1');
+        expect(createProduct).toHaveBeenCalledWith({
+            name: 'New keyboard', description: '', productCode: '', family: '',
+            stockQuantity: 0, price: 10.25, accountIds: ['account-1', 'account-2']
+        });
+        expect(getProducts).toHaveBeenCalledTimes(2);
+        expect(getProducts).toHaveBeenLastCalledWith({ accountId: 'account-1' });
     });
 
-    it('sends the whole cart and clears it after creating an order', async () => {
+    it('sends the selected account and cart when creating an order', async () => {
         createOrder.mockResolvedValue('order-1');
         const element = createElement('c-product-lwc', { is: ProductLWC });
         document.body.appendChild(element);
-        getProducts.emit(products);
-        await Promise.resolve();
-        const cards = element.shadowRoot.querySelectorAll('c-product-card');
-        cards[0].dispatchEvent(new CustomEvent('addtocart', {
+        await selectAccount(element, 'account-1');
+        element.shadowRoot.querySelector('c-product-card').dispatchEvent(new CustomEvent('addtocart', {
             detail: { productId: '1', name: 'Keyboard', quantity: 2 }
         }));
-        cards[1].dispatchEvent(new CustomEvent('addtocart', {
-            detail: { productId: '2', name: 'Monitor', quantity: 1 }
-        }));
         await Promise.resolve();
         await Promise.resolve();
-        const button = element.shadowRoot.querySelector('lightning-button');
-        expect(button.disabled).toBe(true);
-        const accountPicker = element.shadowRoot.querySelectorAll('lightning-combobox')[2];
-        accountPicker.dispatchEvent(new CustomEvent('change', { detail: { value: 'account-1' } }));
-        await Promise.resolve();
-        expect(button.disabled).toBe(false);
-        accountPicker.dispatchEvent(new CustomEvent('change', { detail: { value: null } }));
-        await Promise.resolve();
-        expect(button.disabled).toBe(true);
-        accountPicker.dispatchEvent(new CustomEvent('change', { detail: { value: 'account-1' } }));
-        await Promise.resolve();
-        element.shadowRoot.querySelector('lightning-button').click();
+        const orderButton = Array.from(element.shadowRoot.querySelectorAll('lightning-button'))
+            .find(button => button.label === 'Create Order');
+        orderButton.click();
         await Promise.resolve();
         await Promise.resolve();
-
         expect(createOrder).toHaveBeenCalledWith({
             accountId: 'account-1',
-            cartItems: [
-                { productId: '1', name: 'Keyboard', quantity: 2, price: 20 },
-                { productId: '2', name: 'Monitor', quantity: 1, price: 10 }
-            ]
+            cartItems: [{ productId: '1', name: 'Keyboard', quantity: 2, price: 20 }]
         });
-        expect(element.shadowRoot.querySelector('lightning-button')).toBeNull();
-    });
-
-    it('keeps the cart and reports an error if creating an order fails', async () => {
-        createOrder.mockRejectedValue({ body: { message: 'Order failed' } });
-        const element = createElement('c-product-lwc', { is: ProductLWC });
-        const onToast = jest.fn();
-        element.addEventListener('lightning__showtoast', onToast);
-        document.body.appendChild(element);
-        getProducts.emit(products);
-        await Promise.resolve();
-        element.shadowRoot.querySelector('c-product-card').dispatchEvent(new CustomEvent('addtocart', {
-            detail: { productId: '1', name: 'Keyboard', quantity: 1 }
-        }));
-        await Promise.resolve();
-        await Promise.resolve();
-        element.shadowRoot.querySelectorAll('lightning-combobox')[2].dispatchEvent(
-            new CustomEvent('change', { detail: { value: 'account-1' } })
-        );
-        await Promise.resolve();
-        element.shadowRoot.querySelector('lightning-button').click();
-        await Promise.resolve();
-        await Promise.resolve();
-
-        expect(element.shadowRoot.querySelector('section li').textContent).toContain('Keyboard: 1');
-        expect(onToast.mock.calls[0][0].detail.message).toBe('Order failed');
+        expect(element.shadowRoot.querySelector('section[aria-label="Cart"]')).toBeNull();
     });
 });

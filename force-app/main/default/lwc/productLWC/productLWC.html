@@ -17,9 +17,40 @@
     <lightning-combobox
         label="Account"
         value={accountId}
+        disabled={isCreatingOrder}
         onchange={handleAccountChange}
         options={accountOptions}>
     </lightning-combobox>
+
+    <template if:false={isCreateFormOpen}>
+        <lightning-button label="Create product" onclick={handleToggleCreateForm}></lightning-button>
+    </template>
+    <template if:true={isCreateFormOpen}>
+        <section class="slds-box slds-m-vertical_medium" aria-label="Create product">
+            <h2 class="slds-text-heading_small">Create product</h2>
+            <!-- data-field connects each input to a property in newProduct. -->
+            <lightning-input data-create-field data-field="name" label="Name" value={newProduct.name}
+                required onchange={handleProductFieldChange}></lightning-input>
+            <lightning-input data-create-field data-field="productCode" label="Product code" value={newProduct.productCode}
+                onchange={handleProductFieldChange}></lightning-input>
+            <lightning-textarea data-create-field data-field="description" label="Description" value={newProduct.description}
+                onchange={handleProductFieldChange}></lightning-textarea>
+            <lightning-combobox data-create-field label="Product family" value={newProduct.family}
+                options={productFamilyOptions} onchange={handleProductFamilyChange}></lightning-combobox>
+            <lightning-input data-create-field data-field="stockQuantity" label="Stock quantity" type="number" min="0" step="1"
+                value={newProduct.stockQuantity} required onchange={handleProductFieldChange}></lightning-input>
+            <lightning-input data-create-field data-field="price" label="Standard unit price" type="number" min="0" step="0.01"
+                value={newProduct.price} required onchange={handleProductFieldChange}></lightning-input>
+            <!-- The selected values are account IDs, not account names. -->
+            <lightning-dual-listbox data-create-field label="Available to accounts" source-label="Available accounts"
+                selected-label="Selected accounts" options={accountOptions} value={selectedProductAccounts}
+                required onchange={handleProductAccountsChange}></lightning-dual-listbox>
+            <lightning-button class="slds-m-top_small" label="Save product" variant="brand"
+                disabled={isCreatingProduct} onclick={handleCreateProduct}></lightning-button>
+            <lightning-button class="slds-m-left_small" label="Cancel" disabled={isCreatingProduct}
+                onclick={handleToggleCreateForm}></lightning-button>
+        </section>
+    </template>
 
     <template if:true={cartItems.length}>
         <section class="slds-m-vertical_medium" aria-label="Cart">
@@ -29,10 +60,20 @@
                     <li key={item.productId}>{item.name}: {item.quantity} (${item.price})</li>
                 </template>
             </ul>
+            <p>Changing accounts clears the cart.</p>
         </section>
         <lightning-button label="Create Order" onclick={handleCreateOrder} disabled={isOrderDisabled}></lightning-button>
     </template>
 
+    <template if:false={accountId}>
+        <p class="slds-m-top_small">Select an account to see its products.</p>
+    </template>
+    <template if:true={isLoadingProducts}>
+        <lightning-spinner alternative-text="Loading products" size="small"></lightning-spinner>
+    </template>
+    <template if:true={hasNoMatchingProducts}>
+        <p class="slds-m-top_small">No products match for this account.</p>
+    </template>
     <template if:true={filteredProducts.length}>
         <div class="product-grid">
             <template for:each={filteredProducts} for:item="product">

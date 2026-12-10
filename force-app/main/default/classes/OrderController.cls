@@ -3,7 +3,7 @@ public with sharing class OrderController {
     @AuraEnabled
     public static Id createOrder(Id accountId, List<CartLineInput> cartItems){
         // An order needs a customer account and at least one cart item.
-        if (accountId == null || cartItems.isEmpty()) {
+        if (accountId == null || cartItems == null || cartItems.isEmpty()) {
             throw new AuraHandledException('An account and at least one cart item are required.');
         }
         // Query in user mode so the selected account must be accessible to the caller.
@@ -18,6 +18,19 @@ public with sharing class OrderController {
                 item.quantity <= 0 || !productIds.add(item.productId)) {
                 throw new AuraHandledException('Each cart item must have a unique product and a positive quantity.');
             }
+        }
+
+        // Recheck account-product links on the server so the UI cannot bypass availability.
+        Set<Id> availableProducts = new Set<Id>();
+        for (Account_Product__c link : [
+            SELECT Product__c FROM Account_Product__c
+            WHERE Account__c = :accountId AND Product__c IN :productIds
+            WITH USER_MODE
+        ]) {
+            availableProducts.add(link.Product__c);
+        }
+        if (availableProducts.size() != productIds.size()) {
+            throw new AuraHandledException('A cart product is not available for the selected account.');
         }
 
         // Look up active standard prices on the server rather than trusting cart prices.

@@ -26,13 +26,17 @@ See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/
 
 ## Product card
 
-`productLWC` displays a card for each product returned by `ProductController`.
-The card accepts a Product2 record through `product`. It displays the product
-code, family, description, and stock quantity when available.
-The product list can be filtered by name, stock, and product family (category).
-Cards let users select a positive quantity and add products to an in-memory
-cart in the product list. Adding the same product again increases its quantity.
-The cart is cleared on refresh; it does not fetch prices or enforce stock limits.
+Select an account to see its active products. Availability uses the existing
+`Account_Product__c` object and its `Account__c` and `Product__c` lookups; those
+fields must exist in the target org. Products without links are not shown or
+orderable. A new product can be assigned to multiple accounts using the create
+product form; it also receives an active standard price book entry.
+
+The standard price book must be active. Users need Apex class access and
+appropriate object, field, and record access to accounts, products, prices,
+account-product links, orders, and order items. Availability is rechecked when
+an order is created. Switching accounts clears the in-memory cart, which is
+also cleared on refresh. Stock limits are not enforced.
 
 ## Get Started
 
