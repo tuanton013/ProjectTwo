@@ -19,10 +19,19 @@ public with sharing class ProductController {
     }
 
     @AuraEnabled
-    public static int getPrice(Id productId){
+    public static Integer getPrice(Id productId){
         try {
             PriceBookEntry pbe = [SELECT UnitPrice FROM PriceBookEntry WHERE Product2Id = :productId LIMIT 1];
             return pbe.UnitPrice != null ? (Integer)pbe.UnitPrice : 0;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static List<Account> getAccounts(){
+        try {
+            return [SELECT Id, Name FROM Account WITH USER_MODE ORDER BY Name];
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }

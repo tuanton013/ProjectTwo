@@ -14,15 +14,23 @@
         options={categoryOptions}>
     </lightning-combobox>
 
+    <lightning-combobox
+        label="Account"
+        value={accountId}
+        onchange={handleAccountChange}
+        options={accountOptions}>
+    </lightning-combobox>
+
     <template if:true={cartItems.length}>
         <section class="slds-m-vertical_medium" aria-label="Cart">
             <h2 class="slds-text-heading_small">Cart</h2>
             <ul>
                 <template for:each={cartItems} for:item="item">
-                    <li key={item.productId}>{item.name}: {item.quantity}</li>
+                    <li key={item.productId}>{item.name}: {item.quantity} (${item.price})</li>
                 </template>
             </ul>
         </section>
+        <lightning-button label="Create Order" onclick={handleCreateOrder} disabled={isOrderDisabled}></lightning-button>
     </template>
 
     <template if:true={filteredProducts.length}>
