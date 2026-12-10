@@ -1,0 +1,19 @@
+<template>
+    <lightning-card title="Stock Inventory" icon-name="standard:product">
+        <div class="slds-var-p-horizontal_medium">
+            <lightning-input type="search" label="Search Products" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+            <template if:true={errorMessage}>
+                <p class="slds-text-color_error">{errorMessage}</p>
+            </template>
+            <template if:true={hasNoProducts}>
+                <p>No products found.</p>
+            </template>
+            <lightning-datatable
+                key-field="id"
+                data={filteredProducts}
+                columns={columns}
+                hide-checkbox-column>
+            </lightning-datatable>
+        </div>
+    </lightning-card>
+</template>

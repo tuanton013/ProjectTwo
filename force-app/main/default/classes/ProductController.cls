@@ -23,6 +23,51 @@ public with sharing class ProductController {
         }
     }
 
+    public class InventoryRow {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String name;
+        @AuraEnabled public String productCode;
+        @AuraEnabled public String family;
+        @AuraEnabled public Decimal stockQuantity;
+        @AuraEnabled public String accountNames;
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static List<InventoryRow> getInventory(){
+        try {
+            List<Product2> products = [
+                SELECT Id, Name, ProductCode, Family, Stock_Quantity__c
+                FROM Product2 WHERE IsActive = true WITH USER_MODE ORDER BY Name
+            ];
+            // A product can be linked to several accounts, so collect the names per product.
+            Map<Id, List<String>> namesByProduct = new Map<Id, List<String>>();
+            for (Account_Product__c link : [
+                SELECT Product__c, Account__r.Name FROM Account_Product__c
+                WHERE Product__c IN :products WITH USER_MODE ORDER BY Account__r.Name
+            ]) {
+                if (!namesByProduct.containsKey(link.Product__c)) {
+                    namesByProduct.put(link.Product__c, new List<String>());
+                }
+                namesByProduct.get(link.Product__c).add(link.Account__r.Name);
+            }
+            List<InventoryRow> rows = new List<InventoryRow>();
+            for (Product2 product : products) {
+                InventoryRow row = new InventoryRow();
+                row.id = product.Id;
+                row.name = product.Name;
+                row.productCode = product.ProductCode;
+                row.family = product.Family;
+                row.stockQuantity = product.Stock_Quantity__c;
+                List<String> names = namesByProduct.get(product.Id);
+                row.accountNames = names == null ? '' : String.join(names, ', ');
+                rows.add(row);
+            }
+            return rows;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
     @AuraEnabled
     public static Decimal getPrice(Id productId, Id accountId){
         if (productId == null || accountId == null) {
