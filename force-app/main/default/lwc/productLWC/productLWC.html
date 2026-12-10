@@ -55,11 +55,14 @@
     <template if:true={cartItems.length}>
         <section class="slds-m-vertical_medium" aria-label="Cart">
             <h2 class="slds-text-heading_small">Cart</h2>
-            <ul>
-                <template for:each={cartItems} for:item="item">
-                    <li key={item.productId}>{item.name}: {item.quantity} (${item.price})</li>
-                </template>
-            </ul>
+            <div class="slds-m-bottom_medium">
+                <ul>
+                    <template for:each={cartItems} for:item="item">
+                        <li key={item.productId}>{item.name}: {item.quantity} (${item.price})</li>
+                    </template>
+                    <lightning-button label="Clear Cart" onclick={handleClearCart} variant="destructive"></lightning-button>
+                </ul>
+            </div>
             <p>Changing accounts clears the cart.</p>
         </section>
         <lightning-button label="Create Order" onclick={handleCreateOrder} disabled={isOrderDisabled}></lightning-button>

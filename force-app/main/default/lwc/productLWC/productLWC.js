@@ -136,6 +136,10 @@ export default class ProductLWC extends LightningElement {
         this.selectedProductAccounts = event.detail.value;
     }
 
+    handleClearCart() {
+        this.cartItems = [];
+    }
+
     async handleCreateProduct() {
         if (this.isCreatingProduct) {
             return;
@@ -269,4 +273,4 @@ export default class ProductLWC extends LightningElement {
         );
     }
 
-}   
+}
