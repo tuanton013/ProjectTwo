@@ -82,6 +82,47 @@ public with sharing class OrderController {
         return newOrder.Id;
     }
 
+    public class OrderRow {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String orderNumber;
+        @AuraEnabled public String accountName;
+        @AuraEnabled public Decimal totalPrice;
+        @AuraEnabled public Decimal totalItems;
+        @AuraEnabled public Datetime createdDate;
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static List<OrderRow> getOrders(){
+        try {
+            List<Order> orders = [
+                SELECT Id, OrderNumber, Account.Name, TotalAmount, CreatedDate
+                FROM Order WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200
+            ];
+            // Total items is the sum of line quantities per order.
+            Map<Id, Decimal> itemsByOrder = new Map<Id, Decimal>();
+            for (AggregateResult result : [
+                SELECT OrderId, SUM(Quantity) total FROM OrderItem
+                WHERE OrderId IN :orders WITH USER_MODE GROUP BY OrderId
+            ]) {
+                itemsByOrder.put((Id) result.get('OrderId'), (Decimal) result.get('total'));
+            }
+            List<OrderRow> rows = new List<OrderRow>();
+            for (Order ord : orders) {
+                OrderRow row = new OrderRow();
+                row.id = ord.Id;
+                row.orderNumber = ord.OrderNumber;
+                row.accountName = ord.Account.Name;
+                row.totalPrice = ord.TotalAmount;
+                row.totalItems = itemsByOrder.containsKey(ord.Id) ? itemsByOrder.get(ord.Id) : 0;
+                row.createdDate = ord.CreatedDate;
+                rows.add(row);
+            }
+            return rows;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
     @AuraEnabled
     public static Id getCurrentAccountId(){
         Id currentUserId = UserInfo.getUserId();

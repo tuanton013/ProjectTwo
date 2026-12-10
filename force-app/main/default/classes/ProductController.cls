@@ -44,10 +44,12 @@ public with sharing class ProductController {
             for (Account_Product__c link : [
                 SELECT Product__c, Account__r.Name FROM Account_Product__c
                 WHERE Product__c IN :products WITH USER_MODE ORDER BY Account__r.Name
-            ]) {
+            ]) {    
+                // this product not exist yet so add it, product -> account name
                 if (!namesByProduct.containsKey(link.Product__c)) {
                     namesByProduct.put(link.Product__c, new List<String>());
                 }
+                // this product already exists by someone else, so just get the product and append a new account
                 namesByProduct.get(link.Product__c).add(link.Account__r.Name);
             }
             List<InventoryRow> rows = new List<InventoryRow>();
