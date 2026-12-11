@@ -1,0 +1,94 @@
+public with sharing class CustomerOrderController {
+    @AuraEnabled(cacheable=true)
+    public static List<Product2> getProducts() {
+        return [
+            SELECT Id, Name, ProductCode, Family, Description, Stock_Quantity__c
+            FROM Product2 WHERE IsActive = true WITH USER_MODE ORDER BY Name, Id
+        ];
+    }
+
+    @AuraEnabled
+    public static Decimal getPrice(Id customerId, Id productId) {
+        getCustomer(customerId);
+        if (productId == null) {
+            throw new AuraHandledException('Select a product.');
+        }
+        Map<Id, PricebookEntry> prices = getStandardPrices(new Set<Id>{ productId });
+        if (!prices.containsKey(productId)) {
+            throw new AuraHandledException('An active standard price is missing for this product.');
+        }
+        return prices.get(productId).UnitPrice;
+    }
+
+    @AuraEnabled
+    public static Id createOrder(Id customerId, List<CartLineInput> cartItems) {
+        Customer__c customer = getCustomer(customerId);
+        if (cartItems == null || cartItems.isEmpty()) {
+            throw new AuraHandledException('Select at least one product.');
+        }
+        Set<Id> productIds = new Set<Id>();
+        for (CartLineInput item : cartItems) {
+            if (item == null || item.productId == null || item.quantity == null ||
+                item.quantity <= 0 || item.quantity > 999999999 || !productIds.add(item.productId)) {
+                throw new AuraHandledException('Each cart item must have a unique product and a valid positive quantity.');
+            }
+        }
+
+        Map<Id, PricebookEntry> prices = getStandardPrices(productIds);
+        if (prices.size() != productIds.size()) {
+            throw new AuraHandledException('An active standard price is missing for a product.');
+        }
+
+        String customerName = String.isBlank(customer.Name) ? String.valueOf(customer.Id) : customer.Name;
+        String orderName = 'Order - ' + customerName;
+        Customer_Order__c order = new Customer_Order__c(
+            Customer__c = customerId,
+            Name = orderName.substring(0, Math.min(80, orderName.length()))
+        );
+        insert as user order;
+        List<Customer_Order_Item__c> orderItems = new List<Customer_Order_Item__c>();
+        for (CartLineInput item : cartItems) {
+            String productName = prices.get(item.productId).Product2.Name;
+            orderItems.add(new Customer_Order_Item__c(
+                Customer_Order__c = order.Id,
+                Product__c = item.productId,
+                Name = productName.substring(0, Math.min(80, productName.length())),
+                Product_Name__c = productName,
+                Quantity__c = item.quantity,
+                Unit_Price__c = prices.get(item.productId).UnitPrice
+            ));
+        }
+        insert as user orderItems;
+        return order.Id;
+    }
+
+    private static Customer__c getCustomer(Id customerId) {
+        if (customerId == null) {
+            throw new AuraHandledException('Select an accessible customer.');
+        }
+        List<Customer__c> customers = [
+            SELECT Id, Name FROM Customer__c WHERE Id = :customerId WITH USER_MODE LIMIT 1
+        ];
+        if (customers.isEmpty()) {
+            throw new AuraHandledException('Select an accessible customer.');
+        }
+        return customers[0];
+    }
+
+    private static Map<Id, PricebookEntry> getStandardPrices(Set<Id> productIds) {
+        Map<Id, PricebookEntry> prices = new Map<Id, PricebookEntry>();
+        for (PricebookEntry entry : [
+            SELECT Product2Id, Product2.Name, UnitPrice
+            FROM PricebookEntry
+            WHERE Product2Id IN :productIds AND IsActive = true AND Product2.IsActive = true
+                AND Pricebook2.IsStandard = true AND Pricebook2.IsActive = true
+            WITH USER_MODE
+        ]) {
+            if (prices.containsKey(entry.Product2Id)) {
+                throw new AuraHandledException('A product has multiple standard prices; select a currency before ordering.');
+            }
+            prices.put(entry.Product2Id, entry);
+        }
+        return prices;
+    }
+}

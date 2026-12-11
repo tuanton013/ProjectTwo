@@ -48,6 +48,34 @@ form. The target org must have `Customer__c` with `Email__c`, `Gender__c`,
 record permissions. The form uses the object's configured picklist values and
 validation rules.
 
+## Customer orders
+
+Add the Customer Order component to a Lightning page or component tab. Sales
+reps can select an existing customer and order any active product, including
+products assigned to employee accounts. A product needs an active standard
+price to be ordered. The server checks prices again when the order is placed;
+stock limits are not enforced. Changing customers or clearing the cart discards
+its contents.
+
+Customer orders use the included `Customer_Order__c` and
+`Customer_Order_Item__c` objects, independently of account-based Salesforce
+Orders. They do not appear in the existing account order tracking component.
+Assign the included Customer Orders permission set for Apex access and
+permissions on the customer-order objects. Users also need appropriate object,
+field, and record permissions for customers, products, and standard prices.
+The local metadata uses private sharing for both customer orders and items;
+confirm your org's sharing settings before deploying it. Items use a lookup to
+their order and don't automatically inherit its sharing. The local lookup clears
+when its order is deleted; verify that deletion behavior before deployment.
+This flow expects a single active standard price per product and does not
+support currency selection.
+Order items retain the product name and unit price captured at checkout; the
+product link is cleared if the product is deleted.
+
+The Customer Order Item fields `Product_Name__c` (Text 255), `Quantity__c`
+(Number 9, 0), and `Unit_Price__c` (Currency 18, 2) must exist in the org.
+The controller fills both order and item text names automatically.
+
 ## Get Started
 
 Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.

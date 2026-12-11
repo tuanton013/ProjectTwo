@@ -1,0 +1,44 @@
+<template>
+    <lightning-card title="Customer Orders" icon-name="standard:orders">
+        <div class="slds-var-p-horizontal_medium">
+            <lightning-combobox label="Customer" value={customerId} options={customerOptions}
+                disabled={isCreatingOrder} onchange={handleCustomerChange}></lightning-combobox>
+            <template if:true={customerError}>
+                <p class="slds-text-color_error" role="alert">{customerError}</p>
+            </template>
+            <lightning-input type="search" label="Search Products" value={searchTerm}
+                onchange={handleSearch}></lightning-input>
+            <template if:true={cartItems.length}>
+                <section class="slds-var-m-vertical_medium" aria-label="Cart">
+                    <h2 class="slds-text-heading_small">Cart</h2>
+                    <ul>
+                        <template for:each={cartItems} for:item="item">
+                            <li key={item.productId}>{item.name}: {item.quantity} (${item.price})</li>
+                        </template>
+                    </ul>
+                    <p>Changing customers clears the cart. Prices are confirmed when the order is created.</p>
+                    <lightning-button label="Clear Cart" disabled={isCreatingOrder} onclick={clearCart}></lightning-button>
+                    <lightning-button class="slds-var-m-left_small" label="Create Order" variant="brand"
+                        disabled={isOrderDisabled} onclick={handleCreateOrder}></lightning-button>
+                </section>
+            </template>
+            <template if:false={customerId}>
+                <p class="slds-var-m-top_small">Select a customer to add products to the cart.</p>
+            </template>
+            <template if:true={isLoadingProducts}>
+                <lightning-spinner alternative-text="Loading products" size="small"></lightning-spinner>
+            </template>
+            <template if:true={productError}>
+                <p class="slds-text-color_error" role="alert">{productError}</p>
+            </template>
+            <template if:true={hasNoProducts}>
+                <p class="slds-var-m-top_small">No products found.</p>
+            </template>
+            <div class="product-grid">
+                <template for:each={filteredProducts} for:item="product">
+                    <c-product-card key={product.Id} product={product} onaddtocart={handleAddToCart}></c-product-card>
+                </template>
+            </div>
+        </div>
+    </lightning-card>
+</template>
