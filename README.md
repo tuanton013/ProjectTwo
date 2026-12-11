@@ -59,7 +59,9 @@ its contents.
 
 Customer orders use the included `Customer_Order__c` and
 `Customer_Order_Item__c` objects, independently of account-based Salesforce
-Orders. They do not appear in the existing account order tracking component.
+Orders. The order tracking component combines both types, with separate account
+and customer columns, newest first. It currently shows up to 200 account
+orders and 50 customer orders, matching the limits of their Apex queries.
 Assign the included Customer Orders permission set for Apex access and
 permissions on the customer-order objects. Users also need appropriate object,
 field, and record permissions for customers, products, and standard prices.

@@ -1,9 +1,15 @@
 <template>
     <lightning-card title="Order Tracking" icon-name="standard:orders">
         <div class="slds-var-p-horizontal_medium">
-            <lightning-input type="search" label="Search by order number or account" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+            <lightning-input type="search" label="Search by order number, account, or customer" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading orders" size="small"></lightning-spinner>
+            </template>
             <template if:true={errorMessage}>
-                <p class="slds-text-color_error">{errorMessage}</p>
+                <p class="slds-text-color_error" role="alert">Account orders: {errorMessage}</p>
+            </template>
+            <template if:true={customerError}>
+                <p class="slds-text-color_error" role="alert">Customer orders: {customerError}</p>
             </template>
             <template if:true={hasNoOrders}>
                 <p>No orders found.</p>
