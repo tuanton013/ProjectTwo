@@ -38,6 +38,16 @@ account-product links, orders, and order items. Availability is rechecked when
 an order is created. Switching accounts clears the in-memory cart, which is
 also cleared on refresh. Stock limits are not enforced.
 
+## Customers
+
+Add the Customer List component to a Lightning app or home page, or create a
+Lightning component tab for it. It lists customers and provides a New Customer
+form. The target org must have `Customer__c` with `Email__c`, `Gender__c`,
+`Phone__c`, and `Status__c` fields. Users need access to the
+`CustomerController` Apex class and appropriate customer object, field, and
+record permissions. The form uses the object's configured picklist values and
+validation rules.
+
 ## Get Started
 
 Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
