@@ -9,7 +9,8 @@ const COLUMNS = [
     {
         label: 'Created Date', fieldName: 'createdDate', type: 'date',
         typeAttributes: { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }
-    }
+    },
+    { label: 'Status', fieldName: 'status' }
 ];
 
 export default class OrderTracking extends LightningElement {

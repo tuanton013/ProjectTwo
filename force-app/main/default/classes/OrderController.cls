@@ -89,16 +89,17 @@ public with sharing class OrderController {
         @AuraEnabled public Decimal totalPrice;
         @AuraEnabled public Decimal totalItems;
         @AuraEnabled public Datetime createdDate;
+        @AuraEnabled public String status;
     }
 
     @AuraEnabled(cacheable=true)
     public static List<OrderRow> getOrders(){
         try {
             List<Order> orders = [
-                SELECT Id, OrderNumber, Account.Name, TotalAmount, CreatedDate
+                SELECT Id, OrderNumber, Account.Name, TotalAmount, CreatedDate, Status
                 FROM Order WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200
             ];
-            // Total items is the sum of line quantities per order.
+            // select id and quantity for each order item, then combine all the order that have the same id by sum the quantities together.
             Map<Id, Decimal> itemsByOrder = new Map<Id, Decimal>();
             for (AggregateResult result : [
                 SELECT OrderId, SUM(Quantity) total FROM OrderItem
@@ -115,6 +116,7 @@ public with sharing class OrderController {
                 row.totalPrice = ord.TotalAmount;
                 row.totalItems = itemsByOrder.containsKey(ord.Id) ? itemsByOrder.get(ord.Id) : 0;
                 row.createdDate = ord.CreatedDate;
+                row.status = ord.Status;    
                 rows.add(row);
             }
             return rows;

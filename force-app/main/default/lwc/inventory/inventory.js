@@ -6,7 +6,7 @@ const COLUMNS = [
     { label: 'Code', fieldName: 'productCode' },
     { label: 'Family', fieldName: 'family' },
     { label: 'Stock', fieldName: 'stockQuantity', type: 'number', cellAttributes: { alignment: 'left' } },
-    { label: 'Account', fieldName: 'accountNames' }
+    { label: 'Account', fieldName: 'accountNames' },
 ];
 
 export default class Inventory extends LightningElement {
