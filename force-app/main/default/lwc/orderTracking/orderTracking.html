@@ -11,6 +11,11 @@
             <template if:true={customerError}>
                 <p class="slds-text-color_error" role="alert">Customer orders: {customerError}</p>
             </template>
+            <template if:true={hasUnavailableCustomerTotals}>
+                <p class="slds-text-color_error" role="alert">
+                    Some customer totals are unavailable. Check that the orders have items and that you can access them.
+                </p>
+            </template>
             <template if:true={hasNoOrders}>
                 <p>No orders found.</p>
             </template>

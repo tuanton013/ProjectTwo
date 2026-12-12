@@ -85,4 +85,13 @@ describe('c-order-tracking', () => {
         await Promise.resolve();
         expect(element.shadowRoot.textContent).toContain('No orders found.');
     });
+
+    it('warns when a customer order total is unavailable', async () => {
+        const element = createElement('c-order-tracking', { is: OrderTracking });
+        document.body.appendChild(element);
+        getOrders.emit([]);
+        getCustomerOrders.emit([{ ...customerOrder, TotalPrice: null }]);
+        await Promise.resolve();
+        expect(element.shadowRoot.textContent).toContain('Some customer totals are unavailable.');
+    });
 });

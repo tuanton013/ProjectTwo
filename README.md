@@ -62,6 +62,9 @@ Customer orders use the included `Customer_Order__c` and
 Orders. The order tracking component combines both types, with separate account
 and customer columns, newest first. It currently shows up to 200 account
 orders and 50 customer orders, matching the limits of their Apex queries.
+Customer order totals are calculated from each visible item's saved quantity
+and unit price, rather than the order's `Total_Price__c` field. Users must have
+access to all items on an order for its displayed total to be complete.
 Assign the included Customer Orders permission set for Apex access and
 permissions on the customer-order objects. Users also need appropriate object,
 field, and record permissions for customers, products, and standard prices.

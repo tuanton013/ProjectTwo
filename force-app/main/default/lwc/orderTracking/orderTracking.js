@@ -76,6 +76,10 @@ export default class OrderTracking extends LightningElement {
         return !this.isLoading && !this.errorMessage && !this.customerError && this.filteredOrders.length === 0;
     }
 
+    get hasUnavailableCustomerTotals() {
+        return this.customerOrders.some(order => order.totalPrice == null);
+    }
+
     handleSearchTermChange(event) {
         this.searchTerm = event.target.value;
     }

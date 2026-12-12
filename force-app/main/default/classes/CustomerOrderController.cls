@@ -21,31 +21,41 @@ public with sharing class CustomerOrderController {
     public static List<CustomerOrderRow> getCustomerOrders() {
         // Implementation for fetching orders goes here
         try{
-            List<Customer_Order__c> orders = [SELECT Id, Name, Customer__r.Name, Total_Price__c, CreatedDate, Status__c
+            List<Customer_Order__c> orders = [SELECT Id, Order_Number__c, Customer__r.Name, CreatedDate, Status__c
                 FROM Customer_Order__c WITH USER_MODE ORDER BY CreatedDate DESC Limit 50];
 
-            // select id and quantity for each order item, then combine all the order that have the same id and sum the quantities
             Map<Id, Decimal> orderItemQuantities = new Map<Id, Decimal>();
-            for (Customer_Order_Item__c item : [SELECT Customer_Order__c, Quantity__c FROM Customer_Order_Item__c WHERE Customer_Order__c IN :orders]) {
+            Map<Id, Decimal> orderItemTotals = new Map<Id, Decimal>();
+            for (Customer_Order_Item__c item : [
+                SELECT Customer_Order__c, Quantity__c, Unit_Price__c
+                FROM Customer_Order_Item__c WHERE Customer_Order__c IN :orders WITH USER_MODE
+            ]) {
+                if (item.Quantity__c == null || item.Unit_Price__c == null) {
+                    throw new AuraHandledException('An order item is missing its quantity or unit price.');
+                }
                 if (!orderItemQuantities.containsKey(item.Customer_Order__c)) {
                     orderItemQuantities.put(item.Customer_Order__c, 0);
+                    orderItemTotals.put(item.Customer_Order__c, 0);
                 }
                 orderItemQuantities.put(item.Customer_Order__c, orderItemQuantities.get(item.Customer_Order__c) + item.Quantity__c);
+                orderItemTotals.put(item.Customer_Order__c, orderItemTotals.get(item.Customer_Order__c) + item.Quantity__c * item.Unit_Price__c);
             }
 
             List<CustomerOrderRow> orderRows = new List<CustomerOrderRow>();
             for (Customer_Order__c order : orders) {
                 CustomerOrderRow row = new CustomerOrderRow();
                 row.id = order.Id;
-                row.OrderNumber = order.Name;
+                row.OrderNumber = order.Order_Number__c;
                 row.CustomerName = order.Customer__r.Name;
-                row.TotalPrice = order.Total_Price__c;
+                row.TotalPrice = orderItemTotals.get(order.Id);
                 row.TotalItems = orderItemQuantities.containsKey(order.Id) ? orderItemQuantities.get(order.Id) : 0;
                 row.createdDate = order.CreatedDate;
                 row.Status = order.Status__c;
                 orderRows.add(row);
             }
             return orderRows;
+        }catch(AuraHandledException e){
+            throw e;
         }catch(Exception e){
             throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
         }

@@ -43,9 +43,14 @@ private class CustomerOrderControllerTest {
         second.productId = unlinked.Id;
         second.quantity = 1;
         Id orderId = CustomerOrderController.createOrder(customer.Id, new List<CartLineInput>{ first, second });
+        List<CustomerOrderController.CustomerOrderRow> trackedOrders = CustomerOrderController.getCustomerOrders();
         Test.stopTest();
 
         System.assertEquals(2, products.size());
+        System.assertEquals(1, trackedOrders.size());
+        System.assertEquals(orderId, trackedOrders[0].id);
+        System.assertEquals(25, trackedOrders[0].TotalPrice);
+        System.assertEquals(3, trackedOrders[0].TotalItems);
         Customer_Order__c order = [SELECT Name, Customer__c FROM Customer_Order__c WHERE Id = :orderId];
         System.assertEquals(customer.Id, order.Customer__c);
         System.assertEquals('Order - External customer', order.Name);
@@ -62,6 +67,29 @@ private class CustomerOrderControllerTest {
         System.assertEquals(longProductName, itemsByProduct.get(linked.Id).Product_Name__c);
         System.assertEquals(10, itemsByProduct.get(linked.Id).Unit_Price__c, 'The client price must not be trusted.');
         System.assertEquals(5, itemsByProduct.get(unlinked.Id).Unit_Price__c);
+    }
+
+    @IsTest
+    static void displaysZeroForAFreeOrderItem() {
+        Customer__c customer = new Customer__c(Name = 'External customer');
+        insert customer;
+        Customer_Order__c order = new Customer_Order__c(Name = 'Free order', Customer__c = customer.Id);
+        insert order;
+        insert new Customer_Order_Item__c(
+            Name = 'Free product',
+            Customer_Order__c = order.Id,
+            Product_Name__c = 'Free product',
+            Quantity__c = 2,
+            Unit_Price__c = 0
+        );
+
+        Test.startTest();
+        List<CustomerOrderController.CustomerOrderRow> orders = CustomerOrderController.getCustomerOrders();
+        Test.stopTest();
+
+        System.assertEquals(1, orders.size());
+        System.assertEquals(0, orders[0].TotalPrice);
+        System.assertEquals(2, orders[0].TotalItems);
     }
 
     @IsTest
