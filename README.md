@@ -38,6 +38,24 @@ account-product links, orders, and order items. Availability is rechecked when
 an order is created. Switching accounts clears the in-memory cart, which is
 also cleared on refresh. Stock limits are not enforced.
 
+Account orders created by the product component are stock orders. Their stock
+is not changed at creation. Once products arrive, use **Receive stock** in
+Account Stock Orders to add the ordered quantities to the existing shared
+product stock. The Account Stock Order component is included on the product
+page and can also be added separately to a Lightning app page, home page, or
+component tab. An order can be received only once. The list shows the latest
+200 stock orders; existing orders created before this feature are not marked
+as stock orders and are not included. Other Salesforce orders are not eligible.
+Stock is shared across accounts, not tracked separately per account. Refresh
+other open inventory views to see changes. Received orders should not be edited
+or deleted; later changes do not automatically adjust stock.
+
+Deploy the included Order fields `Stock_Order__c` and `Stock_Received__c` with
+the updated controller, and assign the Stock Orders permission set. Users also
+need the existing permissions and record access to create and read orders and
+order items, and to access products and price books. Keep the receipt flags out
+of editable page layouts so they are not manually reset.
+
 ## Customers
 
 Add the Customer List component to a Lightning app or home page, or create a
@@ -59,9 +77,8 @@ its contents.
 
 Customer orders use the included `Customer_Order__c` and
 `Customer_Order_Item__c` objects, independently of account-based Salesforce
-Orders. The order tracking component combines both types, with separate account
-and customer columns, newest first. It currently shows up to 200 account
-orders and 50 customer orders, matching the limits of their Apex queries.
+Orders. The order tracking component shows only customer orders, newest first,
+up to the 50 returned by its Apex query.
 Customer order totals are calculated from each visible item's saved quantity
 and unit price, rather than the order's `Total_Price__c` field. Users must have
 access to all items on an order for its displayed total to be complete.

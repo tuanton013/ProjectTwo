@@ -59,6 +59,8 @@ public with sharing class OrderController {
             AccountId = accountId,
             EffectiveDate = Date.today(),
             Status = 'Draft',
+            // Distinguish application stock orders from unrelated Salesforce orders.
+            Stock_Order__c = true,
             Pricebook2Id = entriesByProduct.get(cartItems[0].productId).Pricebook2Id
         );
         // User-mode DML enforces the caller's permissions.
@@ -90,6 +92,81 @@ public with sharing class OrderController {
         @AuraEnabled public Decimal totalItems;
         @AuraEnabled public Datetime createdDate;
         @AuraEnabled public String status;
+        @AuraEnabled public Boolean received;
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static List<OrderRow> getStockOrders() {
+        List<OrderRow> rows = new List<OrderRow>();
+        for (Order ord : [
+            SELECT Id, OrderNumber, Account.Name, TotalAmount, CreatedDate, Status, Stock_Received__c
+            FROM Order WHERE Stock_Order__c = true WITH USER_MODE
+            ORDER BY CreatedDate DESC LIMIT 200
+        ]) {
+            OrderRow row = new OrderRow();
+            row.id = ord.Id;
+            row.orderNumber = ord.OrderNumber;
+            row.accountName = ord.Account.Name;
+            row.totalPrice = ord.TotalAmount;
+            row.createdDate = ord.CreatedDate;
+            row.status = ord.Status;
+            row.received = ord.Stock_Received__c;
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    @AuraEnabled
+    public static void receiveStockOrder(Id orderId) {
+        if (orderId == null) {
+            throw new AuraHandledException('Select a stock order.');
+        }
+        // Lock the header before checking the flag so simultaneous receipts cannot both succeed.
+        List<Order> orders = [
+            SELECT Id, Stock_Order__c, Stock_Received__c FROM Order
+            WHERE Id = :orderId WITH USER_MODE FOR UPDATE
+        ];
+        if (orders.isEmpty() || !orders[0].Stock_Order__c) {
+            throw new AuraHandledException('The stock order is not accessible.');
+        }
+        Order order = orders[0];
+        if (order.Stock_Received__c) {
+            throw new AuraHandledException('This stock order has already been received.');
+        }
+        // Combine quantities in case an order has multiple lines for the same product.
+        Map<Id, Decimal> quantities = new Map<Id, Decimal>();
+        for (OrderItem item : [
+            SELECT PricebookEntry.Product2Id, Quantity FROM OrderItem
+            WHERE OrderId = :orderId WITH USER_MODE
+        ]) {
+            Id productId = item.PricebookEntry.Product2Id;
+            if (productId == null || item.Quantity == null || item.Quantity <= 0) {
+                throw new AuraHandledException('The order contains an invalid product or quantity.');
+            }
+            Decimal previous = quantities.containsKey(productId) ? quantities.get(productId) : 0;
+            quantities.put(productId, previous + item.Quantity);
+        }
+        if (quantities.isEmpty()) {
+            throw new AuraHandledException('The stock order has no accessible items.');
+        }
+        // Lock shared stock records so receipts for different orders do not overwrite each other.
+        List<Product2> products = [
+            SELECT Id, Stock_Quantity__c FROM Product2
+            WHERE Id IN :quantities.keySet() WITH USER_MODE FOR UPDATE
+        ];
+        if (products.size() != quantities.size()) {
+            throw new AuraHandledException('One or more order products are not accessible.');
+        }
+        for (Product2 product : products) {
+            if (product.Stock_Quantity__c == null) {
+                throw new AuraHandledException('A product is missing its stock quantity.');
+            }
+            product.Stock_Quantity__c += quantities.get(product.Id);
+        }
+        // Both updates are in the same transaction: a failure rolls back the stock and flag.
+        update as user products;
+        order.Stock_Received__c = true;
+        update as user order;
     }
 
     @AuraEnabled(cacheable=true)

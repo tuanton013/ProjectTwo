@@ -1,10 +1,8 @@
 import { LightningElement, wire } from 'lwc';
-import getOrders from '@salesforce/apex/OrderController.getOrders';
 import getCustomerOrders from '@salesforce/apex/CustomerOrderController.getCustomerOrders';
 
 const COLUMNS = [
     { label: 'Order #', fieldName: 'orderNumber' },
-    { label: 'Account', fieldName: 'accountName' },
     { label: 'Customer', fieldName: 'customerName' },
     { label: 'Total Price', fieldName: 'totalPrice', type: 'currency', cellAttributes: { alignment: 'left' } },
     { label: 'Total Items', fieldName: 'totalItems', type: 'number', cellAttributes: { alignment: 'left' } },
@@ -18,9 +16,6 @@ const COLUMNS = [
 export default class OrderTracking extends LightningElement {
     columns = COLUMNS;
     searchTerm = '';
-    orders = [];
-    errorMessage;
-    isLoadingOrders = true;
     customerOrders = [];
     customerError;
     isLoadingCustomerOrders = true;
@@ -28,6 +23,7 @@ export default class OrderTracking extends LightningElement {
     @wire(getCustomerOrders)
     wiredCustomerOrders({ data, error }) {
         if (data) {
+            // Normalize the Apex row names for the customer-only datatable.
             this.customerOrders = data.map(order => ({
                 id: order.id,
                 orderNumber: order.OrderNumber,
@@ -46,34 +42,20 @@ export default class OrderTracking extends LightningElement {
         }
     }
 
-    @wire(getOrders)
-    wiredOrders({ error, data }) {
-        if (data) {
-            this.orders = data;
-            this.errorMessage = undefined;
-            this.isLoadingOrders = false;
-        } else if (error) {
-            this.orders = [];
-            this.errorMessage = error.body?.message || error.message || 'Unable to load orders.';
-            this.isLoadingOrders = false;
-        }
-    }
-
     get filteredOrders() {
         const search = this.searchTerm.trim().toLowerCase();
-        return [...this.orders, ...this.customerOrders].filter(order =>
+        return this.customerOrders.filter(order =>
             (order.orderNumber || '').toLowerCase().includes(search) ||
-            (order.customerName || '').toLowerCase().includes(search) ||
-            (order.accountName || '').toLowerCase().includes(search)
+            (order.customerName || '').toLowerCase().includes(search)
         ).sort((a, b) => new Date(b.createdDate).getTime() - new Date(a.createdDate).getTime());
     }
 
     get isLoading() {
-        return this.isLoadingOrders || this.isLoadingCustomerOrders;
+        return this.isLoadingCustomerOrders;
     }
 
     get hasNoOrders() {
-        return !this.isLoading && !this.errorMessage && !this.customerError && this.filteredOrders.length === 0;
+        return !this.isLoading && !this.customerError && this.filteredOrders.length === 0;
     }
 
     get hasUnavailableCustomerTotals() {

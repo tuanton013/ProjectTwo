@@ -1,0 +1,13 @@
+<template>
+    <lightning-card title="Account Stock Orders" icon-name="standard:orders">
+        <div class="slds-var-p-horizontal_medium">
+            <p>Receive an order when its products arrive to add their quantities to shared stock.</p>
+            <template if:true={stockOrdersError}>
+                <p class="slds-text-color_error" role="alert">{stockOrdersError}</p>
+            </template>
+            <lightning-datatable key-field="id" data={displayedStockOrders} columns={columns}
+                onrowaction={handleStockOrderAction} hide-checkbox-column>
+            </lightning-datatable>
+        </div>
+    </lightning-card>
+</template>

@@ -5,6 +5,9 @@ import getAccounts from '@salesforce/apex/ProductController.getAccounts';
 import getPrice from '@salesforce/apex/ProductController.getPrice';
 import createProduct from '@salesforce/apex/ProductController.createProduct';
 import createOrder from '@salesforce/apex/OrderController.createOrder';
+import getStockOrders from '@salesforce/apex/OrderController.getStockOrders';
+import receiveStockOrder from '@salesforce/apex/OrderController.receiveStockOrder';
+import { refreshApex } from '@salesforce/apex';
 
 jest.mock('@salesforce/apex/ProductController.getProducts', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock(
@@ -18,6 +21,12 @@ jest.mock(
 jest.mock('@salesforce/apex/ProductController.getPrice', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/ProductController.createProduct', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/OrderController.createOrder', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/OrderController.getStockOrders', () => {
+    const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
+    return { default: createApexTestWireAdapter(jest.fn()) };
+}, { virtual: true });
+jest.mock('@salesforce/apex/OrderController.receiveStockOrder', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex', () => ({ refreshApex: jest.fn() }), { virtual: true });
 
 const products = [
     { Id: '1', Name: 'Keyboard', Family: 'Electronics', Stock_Quantity__c: 2 },
@@ -39,6 +48,8 @@ describe('c-product-lwc', () => {
         getPrice.mockReset().mockResolvedValue(10);
         createProduct.mockReset();
         createOrder.mockReset();
+        receiveStockOrder.mockReset();
+        refreshApex.mockReset().mockResolvedValue();
     });
 
     afterEach(() => {
@@ -159,6 +170,7 @@ describe('c-product-lwc', () => {
         createOrder.mockResolvedValue('order-1');
         const element = createElement('c-product-lwc', { is: ProductLWC });
         document.body.appendChild(element);
+        getStockOrders.emit([]);
         await selectAccount(element, 'account-1');
         element.shadowRoot.querySelector('c-product-card').dispatchEvent(new CustomEvent('addtocart', {
             detail: { productId: '1', name: 'Keyboard', quantity: 2 }
@@ -174,6 +186,30 @@ describe('c-product-lwc', () => {
             accountId: 'account-1',
             cartItems: [{ productId: '1', name: 'Keyboard', quantity: 2, price: 20 }]
         });
+        expect(refreshApex).toHaveBeenCalled();
         expect(element.shadowRoot.querySelector('section[aria-label="Cart"]')).toBeNull();
+    });
+
+    it('receives an unreceived stock order and refreshes the orders and products', async () => {
+        receiveStockOrder.mockResolvedValue();
+        const element = createElement('c-product-lwc', { is: ProductLWC });
+        document.body.appendChild(element);
+        getStockOrders.emit([
+            { id: 'order-1', received: false },
+            { id: 'order-2', received: true }
+        ]);
+        await selectAccount(element, 'account-1');
+        const table = element.shadowRoot.querySelector('c-account-stock-order')
+            .shadowRoot.querySelector('lightning-datatable');
+        expect(table.data.map(order => order.receiveDisabled)).toEqual([false, true]);
+        table.dispatchEvent(new CustomEvent('rowaction', {
+            detail: { action: { name: 'receive' }, row: table.data[0] }
+        }));
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(receiveStockOrder).toHaveBeenCalledWith({ orderId: 'order-1' });
+        expect(refreshApex).toHaveBeenCalled();
+        expect(getProducts).toHaveBeenCalledTimes(2);
     });
 });
