@@ -72,8 +72,9 @@ Add the Customer Order component to a Lightning page or component tab. Sales
 reps can select an existing customer and order any active product, including
 products assigned to employee accounts. A product needs an active standard
 price to be ordered. The server checks prices again when the order is placed;
-stock limits are not enforced. Changing customers or clearing the cart discards
-its contents.
+the ordered quantity is subtracted from shared product stock. Orders are rejected
+if stock is missing or insufficient. Changing customers or clearing the cart
+discards its contents. Refresh other open inventory views to see stock changes.
 
 Customer orders use the included `Customer_Order__c` and
 `Customer_Order_Item__c` objects, independently of account-based Salesforce
@@ -85,6 +86,7 @@ access to all items on an order for its displayed total to be complete.
 Assign the included Customer Orders permission set for Apex access and
 permissions on the customer-order objects. Users also need appropriate object,
 field, and record permissions for customers, products, and standard prices.
+The permission set grants product stock edit access for checkout.
 The local metadata uses private sharing for both customer orders and items;
 confirm your org's sharing settings before deploying it. Items use a lookup to
 their order and don't automatically inherit its sharing. The local lookup clears

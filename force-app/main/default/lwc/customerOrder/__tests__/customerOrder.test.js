@@ -4,6 +4,7 @@ import getCustomers from '@salesforce/apex/CustomerController.getCustomers';
 import getProducts from '@salesforce/apex/CustomerOrderController.getProducts';
 import getPrice from '@salesforce/apex/CustomerOrderController.getPrice';
 import createOrder from '@salesforce/apex/CustomerOrderController.createOrder';
+import { refreshApex } from '@salesforce/apex';
 
 jest.mock('@salesforce/apex/CustomerController.getCustomers', () => {
     const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
@@ -15,6 +16,7 @@ jest.mock('@salesforce/apex/CustomerOrderController.getProducts', () => {
 }, { virtual: true });
 jest.mock('@salesforce/apex/CustomerOrderController.getPrice', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/CustomerOrderController.createOrder', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex', () => ({ refreshApex: jest.fn() }), { virtual: true });
 
 const products = [
     { Id: 'p1', Name: 'Account product' },
@@ -40,6 +42,7 @@ describe('c-customer-order', () => {
     beforeEach(() => {
         getPrice.mockReset().mockResolvedValue(10);
         createOrder.mockReset().mockResolvedValue('order-1');
+        refreshApex.mockReset().mockResolvedValue();
     });
 
     afterEach(() => {
@@ -70,6 +73,7 @@ describe('c-customer-order', () => {
             cartItems: [{ productId: 'p1', name: 'Account product', quantity: 2, price: 20 }]
         });
         expect(element.shadowRoot.querySelector('section[aria-label="Cart"]')).toBeNull();
+        expect(refreshApex).toHaveBeenCalledTimes(1);
     });
 
     it('discards pending prices and cart items when the customer changes', async () => {
@@ -103,6 +107,27 @@ describe('c-customer-order', () => {
         await flush();
         expect(element.shadowRoot.querySelector('section[aria-label="Cart"]')).not.toBeNull();
         expect(toast.mock.calls[0][0].detail.message).toBe('Save failed');
+        expect(refreshApex).not.toHaveBeenCalled();
+    });
+
+    it('reports a refresh failure without treating a successful order as failed', async () => {
+        refreshApex.mockRejectedValue({ body: { message: 'Refresh failed' } });
+        const element = createElement('c-customer-order', { is: CustomerOrder });
+        const toast = jest.fn();
+        element.addEventListener('lightning__showtoast', toast);
+        document.body.appendChild(element);
+        getProducts.emit(products);
+        await flush();
+        selectCustomer(element, 'c1');
+        addProduct(element);
+        await flush();
+        [...element.shadowRoot.querySelectorAll('lightning-button')]
+            .find(button => button.label === 'Create Order').click();
+        await flush();
+        await flush();
+        expect(element.shadowRoot.querySelector('section[aria-label="Cart"]')).toBeNull();
+        expect(toast.mock.calls.map(call => call[0].detail.title))
+            .toEqual(['Customer order created', 'Unable to refresh products']);
     });
 
     it('shows product loading errors', async () => {

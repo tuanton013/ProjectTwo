@@ -4,6 +4,7 @@ import getCustomers from '@salesforce/apex/CustomerController.getCustomers';
 import getProducts from '@salesforce/apex/CustomerOrderController.getProducts';
 import getPrice from '@salesforce/apex/CustomerOrderController.getPrice';
 import createOrder from '@salesforce/apex/CustomerOrderController.createOrder';
+import { refreshApex } from '@salesforce/apex';
 
 export default class CustomerOrder extends LightningElement {
     customerId;
@@ -34,7 +35,9 @@ export default class CustomerOrder extends LightningElement {
     }
 
     @wire(getProducts)
-    wiredProducts({ data, error }) {
+    wiredProducts(result) {
+        this.productsResult = result;
+        const { data, error } = result;
         if (data) {
             this.products = data;
             this.productError = undefined;
@@ -134,6 +137,11 @@ export default class CustomerOrder extends LightningElement {
                 message: `Order ${orderId} was created.`,
                 variant: 'success'
             }));
+            try {
+                await refreshApex(this.productsResult);
+            } catch (error) {
+                this.showError('Unable to refresh products', error);
+            }
         } catch (error) {
             this.showError('Unable to create customer order', error);
         } finally {

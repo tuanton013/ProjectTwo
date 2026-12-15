@@ -93,6 +93,25 @@ public with sharing class CustomerOrderController {
             throw new AuraHandledException('An active standard price is missing for a product.');
         }
 
+        // Lock the stock records so simultaneous checkouts cannot sell the same units.
+        Map<Id, Product2> products = new Map<Id, Product2>([
+            SELECT Id, Name, Stock_Quantity__c FROM Product2
+            WHERE Id IN :productIds WITH USER_MODE FOR UPDATE
+        ]);
+        if (products.size() != productIds.size()) {
+            throw new AuraHandledException('One or more products are not accessible.');
+        }
+        for (CartLineInput item : cartItems) {
+            Product2 product = products.get(item.productId);
+            if (product.Stock_Quantity__c == null) {
+                throw new AuraHandledException('Stock quantity is missing for ' + product.Name + '.');
+            }
+            if (product.Stock_Quantity__c < item.quantity) {
+                throw new AuraHandledException('Insufficient stock for ' + product.Name + '.');
+            }
+            product.Stock_Quantity__c -= item.quantity;
+        }
+
         String customerName = String.isBlank(customer.Name) ? String.valueOf(customer.Id) : customer.Name;
         String orderName = 'Order - ' + customerName;
         Customer_Order__c order = new Customer_Order__c(
@@ -113,6 +132,9 @@ public with sharing class CustomerOrderController {
             ));
         }
         insert as user orderItems;
+
+        List<Product2> productsToUpdate = products.values();
+        update as user productsToUpdate;
         return order.Id;
     }
 

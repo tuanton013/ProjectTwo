@@ -18,8 +18,8 @@ private class CustomerOrderControllerTest {
         Id standardBookId = Test.getStandardPricebookId();
         update new Pricebook2(Id = standardBookId, IsActive = true);
         String longProductName = 'Linked keyboard 01234567890123456789012345678901234567890123456789012345678901234567890123456789';
-        Product2 linked = new Product2(Name = longProductName, IsActive = true);
-        Product2 unlinked = new Product2(Name = 'Unlinked', IsActive = true);
+        Product2 linked = new Product2(Name = longProductName, IsActive = true, Stock_Quantity__c = 5);
+        Product2 unlinked = new Product2(Name = 'Unlinked', IsActive = true, Stock_Quantity__c = 1);
         Product2 inactive = new Product2(Name = 'Inactive', IsActive = false);
         insert new List<Product2>{ linked, unlinked, inactive };
         insert new List<PricebookEntry>{
@@ -67,6 +67,49 @@ private class CustomerOrderControllerTest {
         System.assertEquals(longProductName, itemsByProduct.get(linked.Id).Product_Name__c);
         System.assertEquals(10, itemsByProduct.get(linked.Id).Unit_Price__c, 'The client price must not be trusted.');
         System.assertEquals(5, itemsByProduct.get(unlinked.Id).Unit_Price__c);
+        Map<Id, Product2> stock = new Map<Id, Product2>([
+            SELECT Stock_Quantity__c FROM Product2 WHERE Id IN :itemsByProduct.keySet()
+        ]);
+        System.assertEquals(3, stock.get(linked.Id).Stock_Quantity__c);
+        System.assertEquals(0, stock.get(unlinked.Id).Stock_Quantity__c);
+    }
+
+    @IsTest
+    static void rejectsMissingOrInsufficientStockWithoutChangingAnyProducts() {
+        Customer__c customer = new Customer__c(Name = 'Customer');
+        insert customer;
+        Id standardBookId = Test.getStandardPricebookId();
+        update new Pricebook2(Id = standardBookId, IsActive = true);
+        Product2 available = new Product2(Name = 'Available', IsActive = true, Stock_Quantity__c = 5);
+        Product2 unavailable = new Product2(Name = 'Unavailable', IsActive = true, Stock_Quantity__c = 1);
+        insert new List<Product2>{ available, unavailable };
+        insert new List<PricebookEntry>{
+            new PricebookEntry(Pricebook2Id = standardBookId, Product2Id = available.Id, UnitPrice = 10, IsActive = true),
+            new PricebookEntry(Pricebook2Id = standardBookId, Product2Id = unavailable.Id, UnitPrice = 10, IsActive = true)
+        };
+        CartLineInput first = new CartLineInput();
+        first.productId = available.Id;
+        first.quantity = 2;
+        CartLineInput second = new CartLineInput();
+        second.productId = unavailable.Id;
+        second.quantity = 2;
+        try {
+            CustomerOrderController.createOrder(customer.Id, new List<CartLineInput>{ first, second });
+            System.assert(false, 'Insufficient stock must be rejected.');
+        } catch (AuraHandledException expected) {
+            System.assertNotEquals(null, expected);
+        }
+        update new Product2(Id = unavailable.Id, Stock_Quantity__c = null);
+        try {
+            CustomerOrderController.createOrder(customer.Id, new List<CartLineInput>{ first, second });
+            System.assert(false, 'Missing stock must be rejected.');
+        } catch (AuraHandledException expected) {
+            System.assertNotEquals(null, expected);
+        }
+        System.assertEquals(5, [SELECT Stock_Quantity__c FROM Product2 WHERE Id = :available.Id].Stock_Quantity__c);
+        System.assertEquals(null, [SELECT Stock_Quantity__c FROM Product2 WHERE Id = :unavailable.Id].Stock_Quantity__c);
+        System.assertEquals(0, [SELECT COUNT() FROM Customer_Order__c]);
+        System.assertEquals(0, [SELECT COUNT() FROM Customer_Order_Item__c]);
     }
 
     @IsTest
