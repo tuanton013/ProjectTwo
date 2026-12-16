@@ -1,12 +1,22 @@
 <template>
     <lightning-card title="Stock Inventory" icon-name="standard:product">
-        <div class="slds-var-p-horizontal_medium">
-            <lightning-input type="search" label="Search Products" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+        <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+            <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
+                <p class="slds-text-title_caps slds-var-m-bottom_x-small">Stock overview</p>
+                <p>Review shared product stock and account assignments.</p>
+            </div>
+            <div class="slds-var-m-bottom_medium">
+                <lightning-input type="search" label="Search Products" placeholder="Search by product name"
+                    value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+            </div>
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading inventory" size="small"></lightning-spinner>
+            </template>
             <template if:true={errorMessage}>
-                <p class="slds-text-color_error">{errorMessage}</p>
+                <p class="slds-text-color_error slds-var-m-bottom_small" role="alert">{errorMessage}</p>
             </template>
             <template if:true={hasNoProducts}>
-                <p>No products found.</p>
+                <p class="slds-box slds-text-align_center slds-var-m-bottom_medium">No products found.</p>
             </template>
             <lightning-datatable
                 key-field="id"

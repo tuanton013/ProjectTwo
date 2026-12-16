@@ -1,9 +1,18 @@
 <template>
     <lightning-card title="Account Stock Orders" icon-name="standard:orders">
-        <div class="slds-var-p-horizontal_medium">
-            <p>Receive an order when its products arrive to add their quantities to shared stock.</p>
+        <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+            <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
+                <p class="slds-text-title_caps slds-var-m-bottom_x-small">Stock replenishment</p>
+                <p>Receive an order when its products arrive to add their quantities to shared stock.</p>
+            </div>
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading stock orders" size="small"></lightning-spinner>
+            </template>
             <template if:true={stockOrdersError}>
-                <p class="slds-text-color_error" role="alert">{stockOrdersError}</p>
+                <p class="slds-text-color_error slds-var-m-bottom_small" role="alert">{stockOrdersError}</p>
+            </template>
+            <template if:true={hasNoStockOrders}>
+                <p class="slds-box slds-text-align_center slds-var-m-bottom_medium">No stock orders found.</p>
             </template>
             <lightning-datatable key-field="id" data={displayedStockOrders} columns={columns}
                 onrowaction={handleStockOrderAction} hide-checkbox-column>

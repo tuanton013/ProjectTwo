@@ -22,6 +22,7 @@ export default class AccountStockOrder extends LightningElement {
     stockOrdersError;
     stockOrdersResult;
     isReceivingStock = false;
+    isLoading = true;
 
     @wire(getStockOrders)
     wiredStockOrders(result) {
@@ -29,10 +30,16 @@ export default class AccountStockOrder extends LightningElement {
         if (result.data) {
             this.stockOrders = result.data;
             this.stockOrdersError = undefined;
+            this.isLoading = false;
         } else if (result.error) {
             this.stockOrders = [];
             this.stockOrdersError = result.error.body?.message || result.error.message || 'Unable to load stock orders.';
+            this.isLoading = false;
         }
+    }
+
+    get hasNoStockOrders() {
+        return !this.isLoading && !this.stockOrdersError && this.stockOrders.length === 0;
     }
 
     get displayedStockOrders() {

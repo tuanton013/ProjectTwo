@@ -1,15 +1,19 @@
 <template>
     <lightning-card title="Customers" icon-name="standard:account">
         <lightning-button slot="actions" label="New Customer" variant="brand" onclick={handleNew}></lightning-button>
-        <div class="slds-var-p-horizontal_medium">
+        <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+            <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
+                <p class="slds-text-title_caps slds-var-m-bottom_x-small">Customer directory</p>
+                <p>View your customers and add new customer records.</p>
+            </div>
             <template if:true={isLoading}>
                 <lightning-spinner alternative-text="Loading customers" size="small"></lightning-spinner>
             </template>
             <template if:true={errorMessage}>
-                <p class="slds-text-color_error" role="alert">{errorMessage}</p>
+                <p class="slds-text-color_error slds-var-m-bottom_small" role="alert">{errorMessage}</p>
             </template>
             <template if:true={hasNoCustomers}>
-                <p>No customers found.</p>
+                <p class="slds-box slds-text-align_center slds-var-m-bottom_medium">No customers found.</p>
             </template>
             <lightning-datatable key-field="Id" data={customers} columns={columns} hide-checkbox-column>
             </lightning-datatable>

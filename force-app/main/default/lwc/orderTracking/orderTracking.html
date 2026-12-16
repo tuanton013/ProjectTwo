@@ -1,7 +1,14 @@
 <template>
     <lightning-card title="Order Tracking" icon-name="standard:orders">
-        <div class="slds-var-p-horizontal_medium">
-            <lightning-input type="search" label="Search by order number or customer" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+        <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
+            <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
+                <p class="slds-text-title_caps slds-var-m-bottom_x-small">Customer orders</p>
+                <p>Find customer orders and review their status.</p>
+            </div>
+            <div class="slds-var-m-bottom_medium">
+                <lightning-input type="search" label="Search by order number or customer"
+                    placeholder="Search orders" value={searchTerm} onchange={handleSearchTermChange}></lightning-input>
+            </div>
             <template if:true={isLoading}>
                 <lightning-spinner alternative-text="Loading orders" size="small"></lightning-spinner>
             </template>
@@ -14,7 +21,7 @@
                 </p>
             </template>
             <template if:true={hasNoOrders}>
-                <p>No orders found.</p>
+                <p class="slds-box slds-text-align_center slds-var-m-bottom_medium">No orders found.</p>
             </template>
             <lightning-datatable
                 key-field="id"

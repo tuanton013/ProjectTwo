@@ -14,15 +14,18 @@ export default class Inventory extends LightningElement {
     searchTerm = '';
     products = [];
     errorMessage;
+    isLoading = true;
 
     @wire(getInventory)
     wiredProducts({ error, data }) {
         if (data) {
             this.products = data;
             this.errorMessage = undefined;
+            this.isLoading = false;
         } else if (error) {
             this.products = [];
             this.errorMessage = error.body?.message || error.message || 'Unable to load inventory.';
+            this.isLoading = false;
         }
     }
 
@@ -32,7 +35,7 @@ export default class Inventory extends LightningElement {
     }
 
     get hasNoProducts() {
-        return !this.errorMessage && this.filteredProducts.length === 0;
+        return !this.isLoading && !this.errorMessage && this.filteredProducts.length === 0;
     }
 
     handleSearchTermChange(event) {

@@ -71,5 +71,17 @@ describe('c-account-stock-order', () => {
         getStockOrders.error({ message: 'Access denied' });
         await Promise.resolve();
         expect(element.shadowRoot.textContent).toContain('Access denied');
+        expect(element.shadowRoot.textContent).not.toContain('No stock orders found.');
+    });
+
+    it('waits for stock orders before showing the empty state', async () => {
+        const element = createElement('c-account-stock-order', { is: AccountStockOrder });
+        document.body.appendChild(element);
+        expect(element.shadowRoot.querySelector('lightning-spinner')).not.toBeNull();
+        expect(element.shadowRoot.textContent).not.toContain('No stock orders found.');
+        getStockOrders.emit([]);
+        await Promise.resolve();
+        expect(element.shadowRoot.querySelector('lightning-spinner')).toBeNull();
+        expect(element.shadowRoot.textContent).toContain('No stock orders found.');
     });
 });
