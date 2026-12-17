@@ -93,13 +93,14 @@ public with sharing class OrderController {
         @AuraEnabled public Datetime createdDate;
         @AuraEnabled public String status;
         @AuraEnabled public Boolean received;
+        @AuraEnabled public Boolean canEdit;
     }
 
     @AuraEnabled(cacheable=true)
     public static List<OrderRow> getStockOrders() {
         List<OrderRow> rows = new List<OrderRow>();
         for (Order ord : [
-            SELECT Id, OrderNumber, Account.Name, TotalAmount, CreatedDate, Status, Stock_Received__c
+            SELECT Id, OrderNumber, Account.Name, TotalAmount, CreatedDate, Status, StatusCode, CreatedById, Stock_Received__c
             FROM Order WHERE Stock_Order__c = true WITH USER_MODE
             ORDER BY CreatedDate DESC LIMIT 200
         ]) {
@@ -111,6 +112,7 @@ public with sharing class OrderController {
             row.createdDate = ord.CreatedDate;
             row.status = ord.Status;
             row.received = ord.Stock_Received__c;
+            row.canEdit = ord.CreatedById == UserInfo.getUserId() && !ord.Stock_Received__c && ord.StatusCode == 'Draft';
             rows.add(row);
         }
         return rows;

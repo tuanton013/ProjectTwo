@@ -15,13 +15,14 @@ public with sharing class CustomerOrderController {
         @AuraEnabled public Decimal TotalItems;
         @AuraEnabled public DateTime createdDate;
         @AuraEnabled public String Status;
+        @AuraEnabled public Boolean canEdit;
     }
 
     @AuraEnabled(cacheable=true)
     public static List<CustomerOrderRow> getCustomerOrders() {
         // Implementation for fetching orders goes here
         try{
-            List<Customer_Order__c> orders = [SELECT Id, Order_Number__c, Customer__r.Name, CreatedDate, Status__c
+            List<Customer_Order__c> orders = [SELECT Id, Order_Number__c, Customer__r.Name, CreatedDate, Status__c, CreatedById, Stock_Deducted__c
                 FROM Customer_Order__c WITH USER_MODE ORDER BY CreatedDate DESC Limit 50];
 
             Map<Id, Decimal> orderItemQuantities = new Map<Id, Decimal>();
@@ -41,16 +42,19 @@ public with sharing class CustomerOrderController {
                 orderItemTotals.put(item.Customer_Order__c, orderItemTotals.get(item.Customer_Order__c) + item.Quantity__c * item.Unit_Price__c);
             }
 
+            // Distinguish an empty order from one whose items are hidden by sharing.
+            Map<Id, Integer> itemCounts = CustomerOrderItemCounts.countForOrders(new Map<Id, Customer_Order__c>(orders).keySet());
             List<CustomerOrderRow> orderRows = new List<CustomerOrderRow>();
             for (Customer_Order__c order : orders) {
                 CustomerOrderRow row = new CustomerOrderRow();
                 row.id = order.Id;
                 row.OrderNumber = order.Order_Number__c;
                 row.CustomerName = order.Customer__r.Name;
-                row.TotalPrice = orderItemTotals.get(order.Id);
+                row.TotalPrice = !itemCounts.containsKey(order.Id) ? 0 : orderItemTotals.get(order.Id);
                 row.TotalItems = orderItemQuantities.containsKey(order.Id) ? orderItemQuantities.get(order.Id) : 0;
                 row.createdDate = order.CreatedDate;
                 row.Status = order.Status__c;
+                row.canEdit = order.CreatedById == UserInfo.getUserId() && order.Stock_Deducted__c;
                 orderRows.add(row);
             }
             return orderRows;
@@ -135,6 +139,9 @@ public with sharing class CustomerOrderController {
 
         List<Product2> productsToUpdate = products.values();
         update as user productsToUpdate;
+        // Set the read-only marker only after stock was deducted in the same transaction.
+        Customer_Order__c verifiedOrder = new Customer_Order__c(Id = order.Id, Stock_Deducted__c = true);
+        update as system verifiedOrder;
         return order.Id;
     }
 
@@ -151,10 +158,10 @@ public with sharing class CustomerOrderController {
         return customers[0];
     }
 
-    private static Map<Id, PricebookEntry> getStandardPrices(Set<Id> productIds) {
+    public static Map<Id, PricebookEntry> getStandardPrices(Set<Id> productIds) {
         Map<Id, PricebookEntry> prices = new Map<Id, PricebookEntry>();
         for (PricebookEntry entry : [
-            SELECT Product2Id, Product2.Name, UnitPrice
+            SELECT Id, Product2Id, Product2.Name, Pricebook2Id, UnitPrice
             FROM PricebookEntry
             WHERE Product2Id IN :productIds AND IsActive = true AND Product2.IsActive = true
                 AND Pricebook2.IsStandard = true AND Pricebook2.IsActive = true
@@ -167,6 +174,5 @@ public with sharing class CustomerOrderController {
         }
         return prices;
     }
-
 
 }

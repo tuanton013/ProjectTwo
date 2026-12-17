@@ -8,6 +8,10 @@
         <apexClass>CustomerOrderController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>OrderEditingController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <fieldPermissions>
         <editable>true</editable>
         <field>Customer_Order_Item__c.Customer_Order__c</field>
@@ -23,6 +27,11 @@
         <field>Product2.Stock_Quantity__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Customer_Order__c.Stock_Deducted__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <label>Customer Orders</label>
     <objectPermissions>
         <allowCreate>true</allowCreate>
@@ -35,8 +44,8 @@
     </objectPermissions>
     <objectPermissions>
         <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Customer_Order_Item__c</object>

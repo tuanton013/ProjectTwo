@@ -41,14 +41,20 @@ also cleared on refresh. Stock limits are not enforced.
 Account orders created by the product component are stock orders. Their stock
 is not changed at creation. Once products arrive, use **Receive stock** in
 Account Stock Orders to add the ordered quantities to the existing shared
-product stock. The Account Stock Order component is included on the product
-page and can also be added separately to a Lightning app page, home page, or
-component tab. An order can be received only once. The list shows the latest
+product stock. Add the Account Stock Order component to a Lightning app page,
+home page, or component tab. An order can be received only once. The list shows the latest
 200 stock orders; existing orders created before this feature are not marked
 as stock orders and are not included. Other Salesforce orders are not eligible.
 Stock is shared across accounts, not tracked separately per account. Refresh
 other open inventory views to see changes. Received orders should not be edited
 or deleted; later changes do not automatically adjust stock.
+
+The order creator can edit a draft stock order's products and quantities before
+receipt. The editor allows an empty order; an empty order cannot be received.
+Existing item prices stay unchanged, while added products use active standard
+prices and must be assigned to the account. Receipt and edits lock the order
+to prevent the two actions from racing. The received-order restriction applies
+to this application's editor, not Salesforce's standard pages or API.
 
 Deploy the included Order fields `Stock_Order__c` and `Stock_Received__c` with
 the updated controller, and assign the Stock Orders permission set. Users also
@@ -87,6 +93,22 @@ Assign the included Customer Orders permission set for Apex access and
 permissions on the customer-order objects. Users also need appropriate object,
 field, and record permissions for customers, products, and standard prices.
 The permission set grants product stock edit access for checkout.
+The order creator can edit products and quantities at any customer-order status.
+Increasing quantities deducts additional stock, and reducing or removing items
+returns the difference to shared stock. An order may be empty; prices for
+existing items stay unchanged and added products use active standard prices.
+The user must have access to every item, product, and stock record being edited.
+The editor rejects stale snapshots, insufficient stock, and missing stock.
+Changes made directly through Salesforce's standard pages or API do not use
+this editor's stock-adjustment logic and can leave stock inconsistent.
+
+The included `Stock_Deducted__c` marker is set only after checkout deducts
+stock. Earlier orders default to false and cannot be edited because their stock
+history is unknown; no existing records are automatically changed. The customer
+permission set makes this marker read-only, and checkout sets it in system mode
+after its user-mode stock update. Restrict other users' ability to edit the
+marker. Deploy the new `OrderEditingController` and updated permission sets
+alongside the new field and components.
 The local metadata uses private sharing for both customer orders and items;
 confirm your org's sharing settings before deploying it. Items use a lookup to
 their order and don't automatically inherit its sharing. The local lookup clears

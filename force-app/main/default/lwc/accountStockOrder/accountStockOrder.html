@@ -3,7 +3,7 @@
         <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
             <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
                 <p class="slds-text-title_caps slds-var-m-bottom_x-small">Stock replenishment</p>
-                <p>Receive an order when its products arrive to add their quantities to shared stock.</p>
+                <p>Edit your draft orders before receipt. Receive an order when its products arrive to add them to shared stock.</p>
             </div>
             <template if:true={isLoading}>
                 <lightning-spinner alternative-text="Loading stock orders" size="small"></lightning-spinner>
@@ -19,4 +19,8 @@
             </lightning-datatable>
         </div>
     </lightning-card>
+    <template if:true={editOrderId}>
+        <c-order-editor order-id={editOrderId} order-type="account"
+            onclose={handleEditorClose} onsaved={handleOrderSaved}></c-order-editor>
+    </template>
 </template>

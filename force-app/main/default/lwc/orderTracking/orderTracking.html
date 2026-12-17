@@ -3,7 +3,7 @@
         <div class="slds-var-p-horizontal_medium slds-var-p-bottom_medium">
             <div class="slds-box slds-theme_shade slds-var-m-bottom_medium">
                 <p class="slds-text-title_caps slds-var-m-bottom_x-small">Customer orders</p>
-                <p>Find customer orders and review their status.</p>
+                <p>Find customer orders and review their status. You can edit orders you created when stock deduction is recorded.</p>
             </div>
             <div class="slds-var-m-bottom_medium">
                 <lightning-input type="search" label="Search by order number or customer"
@@ -27,8 +27,13 @@
                 key-field="id"
                 data={filteredOrders}
                 columns={columns}
+                onrowaction={handleRowAction}
                 hide-checkbox-column>
             </lightning-datatable>
         </div>
     </lightning-card>
+    <template if:true={editOrderId}>
+        <c-order-editor order-id={editOrderId} order-type="customer"
+            onclose={handleEditorClose} onsaved={handleOrderSaved}></c-order-editor>
+    </template>
 </template>

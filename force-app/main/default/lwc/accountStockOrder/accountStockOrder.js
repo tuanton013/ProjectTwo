@@ -13,6 +13,10 @@ const COLUMNS = [
     {
         type: 'button',
         typeAttributes: { label: 'Receive stock', name: 'receive', disabled: { fieldName: 'receiveDisabled' } }
+    },
+    {
+        type: 'button',
+        typeAttributes: { label: 'Edit', name: 'edit', disabled: { fieldName: 'editDisabled' } }
     }
 ];
 
@@ -23,6 +27,7 @@ export default class AccountStockOrder extends LightningElement {
     stockOrdersResult;
     isReceivingStock = false;
     isLoading = true;
+    editOrderId;
 
     @wire(getStockOrders)
     wiredStockOrders(result) {
@@ -45,7 +50,8 @@ export default class AccountStockOrder extends LightningElement {
     get displayedStockOrders() {
         return this.stockOrders.map(order => ({
             ...order,
-            receiveDisabled: order.received || this.isReceivingStock
+            receiveDisabled: order.received || this.isReceivingStock || Boolean(this.editOrderId),
+            editDisabled: !order.canEdit || this.isReceivingStock
         }));
     }
 
@@ -60,6 +66,13 @@ export default class AccountStockOrder extends LightningElement {
     }
 
     async handleStockOrderAction(event) {
+        // The edit action opens the shared editor; receipt continues to use the existing flow.
+        if (event.detail.action.name === 'edit') {
+            if (!event.detail.row.editDisabled && !this.isReceivingStock) {
+                this.editOrderId = event.detail.row.id;
+            }
+            return;
+        }
         if (event.detail.action.name !== 'receive' || event.detail.row.received || this.isReceivingStock) {
             return;
         }
@@ -79,6 +92,18 @@ export default class AccountStockOrder extends LightningElement {
         } finally {
             this.isReceivingStock = false;
         }
+    }
+
+    handleEditorClose() {
+        this.editOrderId = undefined;
+    }
+
+    async handleOrderSaved() {
+        this.editOrderId = undefined;
+        this.dispatchEvent(new ShowToastEvent({
+            title: 'Order updated', message: 'The stock order was updated.', variant: 'success'
+        }));
+        await this.refresh();
     }
 
     showError(title, error) {

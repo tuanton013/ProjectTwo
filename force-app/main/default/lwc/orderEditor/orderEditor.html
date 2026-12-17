@@ -1,0 +1,60 @@
+<template>
+    <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="edit-order-heading"
+        class="slds-modal slds-fade-in-open">
+        <div class="slds-modal__container">
+            <header class="slds-modal__header">
+                <h2 id="edit-order-heading" class="slds-text-heading_medium">Edit order</h2>
+            </header>
+            <div class="slds-modal__content slds-var-p-around_medium">
+                <p class="slds-var-m-bottom_medium">Change quantities, remove items, or add products. Prices are set by the system.</p>
+                <template if:true={isLoading}>
+                    <lightning-spinner alternative-text="Loading order" size="small"></lightning-spinner>
+                </template>
+                <template if:true={errorMessage}>
+                    <p class="slds-text-color_error slds-var-m-bottom_medium" role="alert">{errorMessage}</p>
+                </template>
+                <template if:true={hasNoLines}>
+                    <p class="slds-var-m-bottom_medium">This order has no products.</p>
+                </template>
+                <template for:each={lines} for:item="line">
+                    <div class="slds-box slds-var-m-bottom_small" key={line.productId}>
+                        <div class="slds-grid slds-wrap slds-gutters_small slds-grid_vertical-align-end">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12">
+                                <p class="slds-text-heading_small">{line.name}</p>
+                                <template if:true={line.hasPrice}>
+                                    <p>Unit price: <lightning-formatted-number value={line.price}
+                                        format-style="currency"></lightning-formatted-number></p>
+                                </template>
+                                <template if:false={line.hasPrice}>
+                                    <p>Price confirmed when saved.</p>
+                                </template>
+                            </div>
+                            <div class="slds-col slds-size_8-of-12 slds-medium-size_4-of-12">
+                                <lightning-input data-quantity data-product-id={line.productId} type="number"
+                                    label="Quantity" value={line.quantity} min="1" max="999999999" step="1"
+                                    required disabled={isBusy} onchange={handleQuantityChange}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_4-of-12 slds-medium-size_2-of-12">
+                                <lightning-button-icon icon-name="utility:delete" alternative-text="Remove product"
+                                    title="Remove product" data-product-id={line.productId} disabled={isBusy}
+                                    onclick={handleRemove}></lightning-button-icon>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <template if:false={loadFailed}>
+                    <lightning-combobox label="Add product" placeholder="Select a product" value={selectedProduct}
+                        options={productOptions} disabled={isBusy} onchange={handleProductChange}></lightning-combobox>
+                    <lightning-button class="slds-var-m-top_small" label="Add product" disabled={addDisabled}
+                        onclick={handleAdd}></lightning-button>
+                </template>
+            </div>
+            <footer class="slds-modal__footer">
+                <lightning-button label="Cancel" disabled={isSaving} onclick={handleClose}></lightning-button>
+                <lightning-button class="slds-var-m-left_small" label="Save changes" variant="brand"
+                    disabled={isBusy} onclick={handleSave}></lightning-button>
+            </footer>
+        </div>
+    </section>
+    <div class="slds-backdrop slds-backdrop_open"></div>
+</template>
