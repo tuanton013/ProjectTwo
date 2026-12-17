@@ -72,6 +72,16 @@ form. The target org must have `Customer__c` with `Email__c`, `Gender__c`,
 record permissions. The form uses the object's configured picklist values and
 validation rules.
 
+## Accounts
+
+The Account List component mirrors the customer directory and can be added to
+a Lightning app or home page, component tab, or Experience Builder page. It
+lists accessible accounts and provides a New Account form for name, phone,
+website, type, and industry. Assign the Account Directory permission set and
+provide access to the displayed fields and account records. The form uses the
+org's configured picklist values and validation rules; additional required
+fields or record-type requirements must also be satisfied by the org.
+
 ## Customer orders
 
 Add the Customer Order component to a Lightning page or component tab. Sales
