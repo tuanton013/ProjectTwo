@@ -1,4 +1,4 @@
-import { createElement } from 'lwc';
+import { createElement } from '@lwc/engine-dom';
 import { refreshApex } from '@salesforce/apex';
 import AccountList from 'c/accountList';
 import getAccounts from '@salesforce/apex/AccountDirectoryController.getAccounts';
