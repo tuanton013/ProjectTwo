@@ -14,6 +14,7 @@ private class OrderEditingControllerTest {
         }
     }
 
+    // Build the product and quantity input used when creating or editing an order.
     private static CartLineInput line(Id productId, Integer quantity) {
         CartLineInput item = new CartLineInput();
         item.productId = productId;
@@ -21,6 +22,7 @@ private class OrderEditingControllerTest {
         return item;
     }
 
+    // Create two products with known stock, standard prices, and account links.
     private static List<Product2> productsFor(Account account) {
         Id bookId = Test.getStandardPricebookId();
         update new Pricebook2(Id = bookId, IsActive = true);
@@ -46,6 +48,7 @@ private class OrderEditingControllerTest {
         return products;
     }
 
+    // Customer edits adjust only the quantity difference and preserve existing line prices.
     @IsTest
     static void editsCustomerItemsAndAdjustsOnlyTheStockDifference() {
         System.runAs(new User(Id = UserInfo.getUserId())) {
@@ -53,25 +56,40 @@ private class OrderEditingControllerTest {
             Customer__c customer = new Customer__c(Name = 'Customer');
             insert account;
             insert customer;
+            // Starting catalog: First  = stock 5, current unit price 10.
+            //                   Second = stock 3, current unit price 10.
+            // These are available stock quantities, not quantities in the order.
             List<Product2> products = productsFor(account);
+            // Buy 2 First at 10 each. Order: First x 2 at 10.
+            // Stock afterward: First = 5 - 2 = 3; Second = 3.
             Id orderId = CustomerOrderController.createOrder(customer.Id, new List<CartLineInput>{ line(products[0].Id, 2) });
+            // Snapshot: First x 2 at 10. The controller checks this against the saved order.
             OrderEditorData beforeEdit = OrderEditingController.getOrderForEdit(orderId, 'customer');
-            // Existing lines keep their saved price; new products use the current price.
+            // Change the catalog prices: First = 15, Second = 20.
+            // The existing order line still has its saved price of 10.
+            List<PriceBookEntry> updates = new List<PriceBookEntry>();
             List<PricebookEntry> entries = [
                 SELECT Id, Product2Id, UnitPrice FROM PricebookEntry WHERE Product2Id IN :products
             ];
             for (PricebookEntry entry : entries) {
-                entry.UnitPrice = entry.Product2Id == products[0].Id ? 15 : 20;
+                updates.add(new PricebookEntry(
+                    Id = entry.Id,
+                    UnitPrice = entry.Product2Id == products[0].Id ? 15 : 20
+                ));
             }
-            update entries;
+            update updates;
 
+            // Edit the order to First x 1 and Second x 2.
+            // Expected order: First x 1 at its saved price of 10; Second x 2 at 20.
             OrderEditingController.saveOrder(orderId, 'customer', beforeEdit.lines,
                 new List<CartLineInput>{ line(products[0].Id, 1), line(products[1].Id, 2) });
+            // Expected stock: First = 3 + 1 returned = 4; Second = 3 - 2 ordered = 1.
             Map<Id, Product2> stock = new Map<Id, Product2>([
                 SELECT Stock_Quantity__c FROM Product2 WHERE Id IN :products
             ]);
             System.assertEquals(4, stock.get(products[0].Id).Stock_Quantity__c);
             System.assertEquals(1, stock.get(products[1].Id).Stock_Quantity__c);
+            // Index the saved order lines by product so their prices can be checked.
             Map<Id, Customer_Order_Item__c> linesByProduct = new Map<Id, Customer_Order_Item__c>();
             for (Customer_Order_Item__c item : [
                 SELECT Product__c, Unit_Price__c FROM Customer_Order_Item__c WHERE Customer_Order__c = :orderId
@@ -82,12 +100,16 @@ private class OrderEditingControllerTest {
             System.assertEquals(10, linesByProduct.get(products[0].Id).Unit_Price__c);
             System.assertEquals(20, linesByProduct.get(products[1].Id).Unit_Price__c);
 
+            // The old snapshot still says First x 2 at 10, so an empty-order save must fail.
+            // The saved order remains First x 1 and Second x 2.
             try {
                 OrderEditingController.saveOrder(orderId, 'customer', beforeEdit.lines, new List<CartLineInput>());
                 System.assert(false, 'A stale editor must not overwrite newer changes.');
             } catch (AuraHandledException expected) {
                 System.assertNotEquals(null, expected);
             }
+            // Load the current snapshot, then save an empty order.
+            // Return First x 1 and Second x 2: stock becomes First = 5, Second = 3.
             OrderEditorData current = OrderEditingController.getOrderForEdit(orderId, 'customer');
             OrderEditingController.saveOrder(orderId, 'customer', current.lines, new List<CartLineInput>());
             stock = new Map<Id, Product2>([SELECT Stock_Quantity__c FROM Product2 WHERE Id IN :products]);
@@ -97,6 +119,7 @@ private class OrderEditingControllerTest {
         }
     }
 
+    // Reject edits when the original deduction is unknown or additional stock is insufficient.
     @IsTest
     static void rejectsUnknownCustomerStockAndInsufficientIncreases() {
         System.runAs(new User(Id = UserInfo.getUserId())) {
@@ -114,6 +137,7 @@ private class OrderEditingControllerTest {
             } catch (AuraHandledException expected) {
                 System.assertNotEquals(null, expected);
             }
+            // Ordering two leaves three in stock; increasing to six would require four more.
             Id orderId = CustomerOrderController.createOrder(customer.Id, new List<CartLineInput>{ line(products[0].Id, 2) });
             OrderEditorData original = OrderEditingController.getOrderForEdit(orderId, 'customer');
             try {
@@ -123,11 +147,13 @@ private class OrderEditingControllerTest {
             } catch (AuraHandledException expected) {
                 System.assertNotEquals(null, expected);
             }
+            // A rejected edit leaves both the stock and the existing order line unchanged.
             System.assertEquals(3, [SELECT Stock_Quantity__c FROM Product2 WHERE Id = :firstProductId].Stock_Quantity__c);
             System.assertEquals(2, [SELECT Quantity__c FROM Customer_Order_Item__c WHERE Customer_Order__c = :orderId].Quantity__c);
         }
     }
 
+    // Stock-order edits do not affect inventory until receipt, after which editing is blocked.
     @IsTest
     static void editsStockOrderBeforeReceiptButNotAfter() {
         System.runAs(new User(Id = UserInfo.getUserId())) {

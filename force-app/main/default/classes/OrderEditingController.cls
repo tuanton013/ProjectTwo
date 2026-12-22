@@ -1,4 +1,5 @@
 public with sharing class OrderEditingController {
+    // Load the saved lines and available products for the editor.
     @AuraEnabled
     public static OrderEditorData getOrderForEdit(Id orderId, String orderType) {
         OrderEditorData data = new OrderEditorData();
@@ -8,6 +9,7 @@ public with sharing class OrderEditingController {
             data.lines = customerLines(getCustomerItems(orderId));
             data.products = CustomerOrderController.getProducts();
         } else if (orderType == 'account') {
+            // Stock orders use standard OrderItems and products linked to the account.
             Order order = requireStockOrder(orderId, false);
             data.lines = stockLines(getStockItems(orderId));
             data.products = ProductController.getProducts(order.AccountId);
@@ -17,6 +19,7 @@ public with sharing class OrderEditingController {
         return data;
     }
 
+    // originalItems is the snapshot opened in the editor; cartItems is the complete desired order.
     @AuraEnabled
     public static void saveOrder(
         Id orderId, String orderType, List<CartLineInput> originalItems, List<CartLineInput> cartItems
@@ -28,6 +31,7 @@ public with sharing class OrderEditingController {
             // Lock the header to serialize edits of the same order.
             requireCustomerOrder(orderId, true);
             List<Customer_Order_Item__c> existing = getCustomerItems(orderId);
+            // Compare the opening snapshot with the current database state before saving.
             assertUnchanged(original, customerLines(existing));
             saveCustomerItems(orderId, existing, requested);
         } else if (orderType == 'account') {
@@ -41,7 +45,8 @@ public with sharing class OrderEditingController {
         }
     }
 
-    // Both loading and saving verify the creator; saving also locks the record.
+    // Only the creator can edit a customer order whose stock deduction is known.
+    // Loading reads the order; saving also locks it with FOR UPDATE.
     private static Customer_Order__c requireCustomerOrder(Id orderId, Boolean lockRecord) {
         if (orderId == null) {
             throw new AuraHandledException('Select a customer order.');
@@ -63,7 +68,7 @@ public with sharing class OrderEditingController {
         return orders[0];
     }
 
-    // Received or non-draft stock orders cannot be edited through this feature.
+    // Only the creator can edit a stock order, and only while it is draft and unreceived.
     private static Order requireStockOrder(Id orderId, Boolean lockRecord) {
         if (orderId == null) {
             throw new AuraHandledException('Select an account stock order.');
@@ -88,6 +93,7 @@ public with sharing class OrderEditingController {
         return orders[0];
     }
 
+    // Load accessible customer lines and reject partial visibility before changing stock.
     private static List<Customer_Order_Item__c> getCustomerItems(Id orderId) {
         List<Customer_Order_Item__c> items = [
             SELECT Id, Product__c, Product_Name__c, Quantity__c, Unit_Price__c
@@ -102,6 +108,7 @@ public with sharing class OrderEditingController {
         return items;
     }
 
+    // Load standard order lines and their products for a stock order.
     private static List<OrderItem> getStockItems(Id orderId) {
         return [
             SELECT Id, PricebookEntryId, PricebookEntry.Product2Id, PricebookEntry.Product2.Name, Quantity, UnitPrice
@@ -109,7 +116,7 @@ public with sharing class OrderEditingController {
         ];
     }
 
-    // The editor requires valid whole quantities and an existing saved price.
+    // Convert a saved line to the editor's format; quantities must be positive whole numbers.
     private static CartLineInput makeLine(Id productId, String name, Decimal quantity, Decimal price) {
         if (productId == null || quantity == null || quantity <= 0 || quantity > 999999999 ||
             quantity != quantity.setScale(0) || price == null) {
@@ -123,6 +130,7 @@ public with sharing class OrderEditingController {
         return line;
     }
 
+    // Convert custom customer-order records into the shared editor format.
     private static List<CartLineInput> customerLines(List<Customer_Order_Item__c> items) {
         List<CartLineInput> lines = new List<CartLineInput>();
         for (Customer_Order_Item__c item : items) {
@@ -133,6 +141,7 @@ public with sharing class OrderEditingController {
         return lines;
     }
 
+    // Convert standard stock-order records into the same editor format.
     private static List<CartLineInput> stockLines(List<OrderItem> items) {
         List<CartLineInput> lines = new List<CartLineInput>();
         for (OrderItem item : items) {
@@ -142,6 +151,8 @@ public with sharing class OrderEditingController {
         return lines;
     }
 
+    // Validate the list and index it by product ID; an empty list represents an empty order.
+    // Example: [First x 1, Second x 2] becomes {First: 1, Second: 2}.
     private static Map<Id, CartLineInput> validateLines(List<CartLineInput> lines) {
         if (lines == null) {
             throw new AuraHandledException('The order items are missing.');
@@ -157,6 +168,7 @@ public with sharing class OrderEditingController {
         return byProduct;
     }
 
+    // Compare the opening snapshot with saved lines, including product, quantity, and price.
     private static void assertUnchanged(Map<Id, CartLineInput> original, List<CartLineInput> currentLines) {
         // Do not overwrite another edit made after this editor was opened.
         Map<Id, CartLineInput> current = validateLines(currentLines);
@@ -171,27 +183,35 @@ public with sharing class OrderEditingController {
         }
     }
 
+    // Example below: saved order = First x 2 at 10; requested = First x 1, Second x 2.
+    // Current stock = First 3, Second 3; current catalog prices = First 15, Second 20.
     private static void saveCustomerItems(
         Id orderId, List<Customer_Order_Item__c> existing, Map<Id, CartLineInput> requested
     ) {
+        // Index the saved lines by product. Example: oldItems = {First: quantity 2}.
         Map<Id, Customer_Order_Item__c> oldItems = new Map<Id, Customer_Order_Item__c>();
         for (Customer_Order_Item__c item : existing) {
             oldItems.put(item.Product__c, item);
         }
         Set<Id> newProducts = new Set<Id>();
+        // Requested products minus saved products gives newProducts = {Second}.
         newProducts.addAll(requested.keySet());
         newProducts.removeAll(oldItems.keySet());
+        // Only new lines need a current active standard price; existing lines keep their price.
         Map<Id, PricebookEntry> prices = CustomerOrderController.getStandardPrices(newProducts);
         if (prices.size() != newProducts.size()) {
             throw new AuraHandledException('An active standard price is missing for a new product.');
         }
 
-        // Only the difference between old and new quantities affects shared stock.
+        // Include old and requested products so removals, additions, and changes are all considered.
+        // Example: allProducts = {First, Second}.
         Map<Id, Decimal> deltas = new Map<Id, Decimal>();
         Set<Id> allProducts = new Set<Id>();
         allProducts.addAll(oldItems.keySet());
         allProducts.addAll(requested.keySet());
         for (Id productId : allProducts) {
+            // A missing product has quantity 0. Delta = requested quantity - saved quantity:
+            // First = 1 - 2 = -1; Second = 2 - 0 = 2. Unchanged products are omitted.
             Decimal oldQuantity = oldItems.containsKey(productId) ? oldItems.get(productId).Quantity__c : 0;
             Decimal newQuantity = requested.containsKey(productId) ? requested.get(productId).quantity : 0;
             if (newQuantity != oldQuantity) {
@@ -201,6 +221,7 @@ public with sharing class OrderEditingController {
         List<Product2> products = new List<Product2>();
         List<Product2> stockUpdates = new List<Product2>();
         if (!deltas.isEmpty()) {
+            // Lock changed products before reading stock so simultaneous updates cannot race.
             products = [SELECT Id, Name, Stock_Quantity__c FROM Product2
                 WHERE Id IN :deltas.keySet() WITH USER_MODE FOR UPDATE];
             if (products.size() != deltas.size()) {
@@ -210,19 +231,24 @@ public with sharing class OrderEditingController {
                 if (product.Stock_Quantity__c == null) {
                     throw new AuraHandledException('Stock quantity is missing for ' + product.Name + '.');
                 }
+                // A positive delta requires additional stock; a negative delta returns stock.
                 if (deltas.get(product.Id) > 0 && product.Stock_Quantity__c < deltas.get(product.Id)) {
                     throw new AuraHandledException('Insufficient stock for ' + product.Name + '.');
                 }
+                // Prepare, but do not save yet: First = 3 - (-1) = 4; Second = 3 - 2 = 1.
                 stockUpdates.add(new Product2(
                     Id = product.Id, Stock_Quantity__c = product.Stock_Quantity__c - deltas.get(product.Id)
                 ));
             }
         }
 
+        // Collect line changes before performing DML.
         List<Customer_Order_Item__c> toDelete = new List<Customer_Order_Item__c>();
         List<Customer_Order_Item__c> toUpdate = new List<Customer_Order_Item__c>();
         List<Customer_Order_Item__c> toInsert = new List<Customer_Order_Item__c>();
         for (Customer_Order_Item__c item : existing) {
+            // Missing from requested means delete; a changed quantity means update only quantity.
+            // Example: First stays on the order, so update it from 2 to 1 and keep its price 10.
             if (!requested.containsKey(item.Product__c)) {
                 toDelete.add(item);
             } else if (item.Quantity__c != requested.get(item.Product__c).quantity) {
@@ -232,6 +258,8 @@ public with sharing class OrderEditingController {
             }
         }
         for (Id productId : newProducts) {
+            // Example: insert Second x 2 at its current price of 20.
+            // The record Name is limited to 80 characters; Product_Name__c keeps the product name.
             String name = prices.get(productId).Product2.Name;
             toInsert.add(new Customer_Order_Item__c(
                 Customer_Order__c = orderId, Product__c = productId,
@@ -239,22 +267,26 @@ public with sharing class OrderEditingController {
                 Quantity__c = requested.get(productId).quantity, Unit_Price__c = prices.get(productId).UnitPrice
             ));
         }
-        // User-mode DML enforces permissions; all changes roll back together on failure.
+        // User-mode DML enforces permissions. An error that escapes the transaction rolls it back.
+        // Example result: order = {First x 1 at 10, Second x 2 at 20}; stock = {First 4, Second 1}.
         if (!toDelete.isEmpty()) { delete as user toDelete; }
         if (!toUpdate.isEmpty()) { update as user toUpdate; }
         if (!toInsert.isEmpty()) { insert as user toInsert; }
         if (!stockUpdates.isEmpty()) { update as user stockUpdates; }
     }
 
-    // Preserve existing item prices; new lines must be available to the account.
+    // Stock-order edits preserve existing prices and do not change inventory until receipt.
     private static void saveStockItems(Order order, List<OrderItem> existing, Map<Id, CartLineInput> requested) {
+        // As with customer orders, requested contains all desired lines, not just new ones.
         Map<Id, OrderItem> oldItems = new Map<Id, OrderItem>();
         for (OrderItem item : existing) {
             oldItems.put(item.PricebookEntry.Product2Id, item);
         }
         Set<Id> newProducts = new Set<Id>();
+        // Example: saved {First}, requested {First, Second} gives newProducts {Second}.
         newProducts.addAll(requested.keySet());
         newProducts.removeAll(oldItems.keySet());
+        // Every new product must be linked to this order's account.
         Set<Id> linked = new Set<Id>();
         for (Account_Product__c link : [
             SELECT Product__c FROM Account_Product__c
@@ -265,10 +297,12 @@ public with sharing class OrderEditingController {
         if (linked.size() != newProducts.size()) {
             throw new AuraHandledException('A new product is not available for this account.');
         }
+        // Look up current standard prices for new lines; existing lines keep their saved prices.
         Map<Id, PricebookEntry> prices = CustomerOrderController.getStandardPrices(newProducts);
         if (prices.size() != newProducts.size()) {
             throw new AuraHandledException('An active standard price is missing for a new product.');
         }
+        // Delete removed lines, update changed quantities, and insert new product lines.
         List<OrderItem> toDelete = new List<OrderItem>();
         List<OrderItem> toUpdate = new List<OrderItem>();
         List<OrderItem> toInsert = new List<OrderItem>();
@@ -282,6 +316,7 @@ public with sharing class OrderEditingController {
         }
         for (Id productId : newProducts) {
             PricebookEntry entry = prices.get(productId);
+            // An OrderItem's price book entry must belong to the order's price book.
             if (entry.Pricebook2Id != order.Pricebook2Id) {
                 throw new AuraHandledException('The product price book does not match the order.');
             }
